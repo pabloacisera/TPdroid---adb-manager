@@ -1,7 +1,7 @@
 {
   "project": "Android Process & Notification Manager",
   "started": "2026-06-26",
-  "updated": "2026-06-29",
+  "updated": "2026-07-02",
   "phases": {
     "1_project_scaffold": { "title": "Project Scaffold", "tasks": {
       "1.1_create_directory_structure": { "title": "Create directory structure", "status": "completed", "notes": ["backend/{handlers,adb}, frontend/{js,css}, adb-binaries/{windows,linux,macos}, dist"], "decisions": [] },
