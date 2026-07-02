@@ -21,8 +21,9 @@ activator/activator
 *.zip
 *.tar.gz
 
-# Archivos de texto plano (excepto requirements.txt)
+# Archivos de texto plano (excepto requirements.txt y pendient.txt)
 *.txt
 !requirements.txt
+!pendient.txt
 *.doc
 *.docs

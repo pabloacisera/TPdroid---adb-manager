@@ -1,31 +1,59 @@
-# Roadmap
+# Roadmap — TPDroid
 
-## v0.2.0 ✅ (current)
+## Modelo de negocio (Planes)
 
-- [x] Custom CORS middleware (reemplazar gin-contrib/cors)
+| Plan | Precio | Features |
+|---|---|---|
+| **Freemium** | Gratis | Gestión básica de procesos y notificaciones, 1 dispositivo, detección de juegos, bloqueo de ads, triple-lock, actualizaciones |
+| **Pro** | $29/año | Todo Freemium + hasta 5 dispositivos simultáneos, base de datos local SQLite (historial de equipos, clientes y sesiones), exportación de reportes PDF/CSV, soporte por email |
+| **Enterprise** | $99/año | Todo Pro + dispositivos ilimitados, RAG con IA (búsqueda semántica sobre historial), recomendaciones automáticas, panel de administración de flota, soporte prioritario |
+
+---
+
+## v0.2.0 ✅ (Entregado — Mes 0)
+
+- [x] Custom CORS middleware (backend/cors/cors.go)
 - [x] Remote definitions desde Worker con fallback local
-- [x] Sistema de notificación de versión (campanita)
+- [x] Update bell (notificación de versión en navbar)
 - [x] API endpoints `/api/version` y `/api/definitions`
-- [x] Landing con descarga dinámica
-- [x] Inyección de versión via ldflags
+- [x] Landing dinámica con descarga remota
+- [x] Session token para defense in depth CORS
+- [x] PowerShell fallback para fingerprint en Windows
+- [x] Landing hero con badges orientados a beneficios
 
-## v0.3.0 (next)
+---
 
-- [ ] **Auto-update**: el backend descarga la nueva versión y la instala automáticamente
-- [ ] **Configuración de update channel**: stable / beta / dev
-- [ ] **Métrica de uso anónima**: conteo de dispositivos conectados (opt-in)
-- [ ] **Definiciones editables desde admin panel**: CRUD de exclusion lists, keywords, engines
+## v0.3.0 — Hacerlo vendible (Mes 1)
 
-## v0.4.0
+- [ ] **Definir precios finales** — Validar $29/$99 con talleres reales
+- [ ] **Landing con planes de precios** — Sección de pricing en landing/index.html
+- [ ] **Integración Mercado Pago** — Checkout + webhook → Worker genera licencia automáticamente
+- [ ] **Portal de cliente** — Login, ver licencias activas, descargar binarios, facturas
+- [ ] **Auth JWT en api_admin** — Supabase Auth + roles en vez de X-API-Key simple
 
-- [ ] **Sistema de plugins**: scripts personalizados que se ejecutan contra ADB
-- [ ] **Perfiles de dispositivo**: guardar y restaurar configuraciones por dispositivo
-- [ ] **Programación de tareas**: bloquear/desbloquear notificaciones en horarios específicos
-- [ ] **Exportación de reportes**: PDF/CSV con estado de procesos y apps
+---
 
-## v1.0.0
+## v1.0.0 — B2B / Talleres (Mes 2 a 3)
 
-- [ ] **Interfaz nativa**: migrar a Tauri o Wails para distribución desde app stores
-- [ ] **Multi-dispositivo simultáneo**: gestionar varios teléfonos a la vez
-- [ ] **API pública**: REST API documentada para integraciones de terceros
-- [ ] **Internacionalización completa**: +5 idiomas
+- [ ] **Multi-dispositivo simultáneo** — Conectar y gestionar N teléfonos a la vez (selector en navbar, estado por serial)
+- [ ] **Auto-update** — Backend descarga e instala nueva versión automáticamente con rollback
+- [ ] **Base de datos local SQLite (Pro)** — historial de equipos, clientes, sesiones de trabajo
+- [ ] **Exportación de reportes PDF/CSV** — comprobantes para clientes del taller
+
+---
+
+## v1.5.0 — Diferenciación (Mes 4 a 5)
+
+- [ ] **WiFi ADB** — Conexión inalámbrica vía TCP/IP
+- [ ] **Dashboard admin con gráficos** — Activaciones, ingresos, dispositivos activos
+- [ ] **Métrica de uso anónima opt-in** — Datos de producto sin identificar usuarios
+- [ ] **Definiciones editables desde admin panel** — CRUD de exclusion lists, keywords, engines
+
+---
+
+## v2.0.0 — Enterprise (Mes 6+)
+
+- [ ] **Pipeline de embeddings** — Worker AI + Supabase Vector para indexar historial
+- [ ] **Búsqueda semántica (RAG)** — Lenguaje natural sobre datos de la flota
+- [ ] **Panel de administración de flota** — Estado de todos los dispositivos en una pantalla
+- [ ] **Recomendaciones automáticas** — Basadas en patrones históricos detectados por IA
