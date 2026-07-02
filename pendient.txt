@@ -1,7 +1,5 @@
 Tareas:
 
-
-
 ############################### 	IMPORTANTE   ##################################
 - Siempre antes de comenzar las tareas, tienes que leer el .agent/ y el docs/ para entender supuestamente! el estado actual de la app;(puede estar desactualizado, cuidado)
 - Esto te dará las instruccion sobre como trabajar con el tracking.json(verificar si esta actualizado)
