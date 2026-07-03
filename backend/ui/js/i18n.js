@@ -117,7 +117,22 @@ const translations = {
     'update.latest': 'Latest: {latest}',
     'update.download': 'Download {latest}',
     'update.changelog': 'What\'s new',
-    'update.none': 'You\'re up to date'
+    'update.none': 'You\'re up to date',
+    'classify.btn': 'Classify',
+    'classify.title': 'Game Classification',
+    'classify.byName': 'Is it a game app? (name-based)',
+    'classify.byCategory': 'Is it a game app? (Play Store)',
+    'classify.category': 'Store category',
+    'classify.guess': 'Result',
+    'classify.true': 'YES',
+    'classify.false': 'NO',
+    'classify.empty': 'No category data',
+    'classify.byNameDesc': 'Package name contains game keywords',
+    'classify.byCategoryDesc': 'Category field from Android system',
+    'classify.known': 'Known game publisher?',
+    'classify.knownDesc': 'Curated list of known game publishers',
+    'classify.inconclusive': 'Inconclusive — both methods disagree',
+    'classify.error': 'Classification failed'
   },
   es: {
     'app.title': 'TPdroid',
@@ -237,7 +252,22 @@ const translations = {
     'update.latest': 'Última: {latest}',
     'update.download': 'Descargar {latest}',
     'update.changelog': 'Novedades',
-    'update.none': 'Tenés la última versión'
+    'update.none': 'Tenés la última versión',
+    'classify.btn': 'Clasificar',
+    'classify.title': 'Clasificación de Juegos',
+    'classify.byName': '¿Es app de juego? (por nombre)',
+    'classify.byCategory': '¿Es app de juego? (Play Store)',
+    'classify.category': 'Categoría',
+    'classify.guess': 'Resultado',
+    'classify.true': 'SÍ',
+    'classify.false': 'NO',
+    'classify.empty': 'Sin datos de categoría',
+    'classify.byNameDesc': 'El package name contiene keywords de juegos',
+    'classify.byCategoryDesc': 'Campo category del sistema Android',
+    'classify.known': 'Publisher conocido de juegos?',
+    'classify.knownDesc': 'Lista curada de publishers de juegos reconocidos',
+    'classify.inconclusive': 'No concluyente — ambos métodos no coinciden',
+    'classify.error': 'Error al clasificar'
   }
 };
 

@@ -1,5 +1,47 @@
 # Changelog
 
+## v0.2.3 — Game Classification: Known Publisher Detection (2026-07-03)
+
+### New Feature: Known Game Publisher Detection
+
+**Problem**: `IsGameApp()` did not detect real games like Free Fire (`com.dts.freefireth`) or puzzle games like `water.sortpuz.puzzle.sort` because their package names don't contain the expected keywords (`.game`, `unity`, etc.). The Play Store `category` field from `dumpsys package` also doesn't help — many games lack a category or have an incorrect one.
+
+**Solution**: Three additions:
+1. **IsKnownGame()** — New function in `backend/adb/classify.go` that checks the package name against a curated list of ~85 known game publisher prefixes (`com.dts.`, `com.supercell.`, `com.tencent.`, `com.activision.`, etc.). The list is fetched remotely from the Cloudflare Worker with local fallback.
+2. **Individual classify button (🔍)** — Each app row now has a gamepad icon button that opens a modal showing 3 detection methods: name-based, Play Store category, and known publisher check. User can see if an app belongs to a known game publisher even when the automatic detection says "NO".
+3. **Dumpsys raw viewer** — `GET /api/apps/dumpsys-raw?package=X` for debugging the category field.
+
+### Changes
+
+- **backend/adb/classify.go** — New file: `IsKnownGame()`, `knownGamePrefixes` (~85 entries), `parseCategory()`, `GetAppGameCategory()`, `GetAppDumpsysRaw()`
+- **backend/adb/definitions.go** — `KnownGamePrefixes` field in `RemoteDefinitions`, `GetKnownGamePrefixes()` getter with local fallback
+- **backend/handlers/classify.go** — `POST /api/apps/classify` and `GET /api/apps/dumpsys-raw` endpoints
+- **backend/ui/js/ui.js** — `showClassifyModal()` with 3 detection methods, 🔍 button in each app row
+- **backend/ui/js/app.js** — Click handlers for classify modal
+- **backend/ui/js/api.js** — `classifyApp()` API call
+- **backend/ui/js/i18n.js** — EN/ES translations for classify feature
+- **backend/ui/index.html** — Classify modal HTML
+- **backend/ui/css/styles.css** — `.btn-classify`, `.btn-action-sm` styles
+- **cloudflare/worker.js** — `known_game_prefixes` in `GET /definitions` response
+- **backend/adb/types.go** — Removed unused `AppClassification` struct
+
+### Removed
+
+- **Batch classify removed**: The "Classify all game detection" button and `GET /api/apps/classify-all` endpoint are removed. The per-app classify is faster and more useful.
+
+### Limitations
+
+- `IsKnownGame()` only catches publishers in the curated list — less common publishers won't be detected until added
+- The `dumpsys package` category field is often missing even for real games
+- No automatic detection method is 100% reliable; the classify modal helps the user make an informed decision
+
+### Docs
+
+- `docs/game-detection.md` — Updated with known publisher detection, classify modal, limitations
+- `docs/mmd/diagrams.md` — Added classification flow diagram
+- `docs/roadmap.md` — Added v0.2.3
+- `tracking.json` — Added phase 21
+
 ## v0.2.2 — Version Management System (2026-07-03)
 
 ### Architecture Change: KV-based Version Management

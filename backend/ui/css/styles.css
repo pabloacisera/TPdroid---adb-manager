@@ -670,6 +670,20 @@
   color: #6B7280;
 }
 
+.btn-action-sm {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.7rem;
+}
+
+.btn-classify {
+  background-color: #4B5563;
+  color: #D1D5DB;
+}
+
+.btn-classify:hover:not(:disabled) {
+  background-color: #6B7280;
+}
+
 /* Badges */
 .badge-system {
   display: inline-block;

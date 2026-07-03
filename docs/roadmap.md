@@ -21,6 +21,35 @@
 - [x] PowerShell fallback para fingerprint en Windows
 - [x] Landing hero con badges orientados a beneficios
 
+
+## v0.2.1 ✅ (Entregado — 2 Jul 2026)
+
+- [x] Docs separada a `/docs/` como página independiente (`landing/docs/index.html`)
+- [x] Fix estilos email input en `activator/activate.html`
+- [x] Track `api_admin/requirements.txt` (FastAPI deps)
+- [x] Update `tracking.json` (fecha de actualización)
+
+---
+
+## v0.2.2 ✅ (Entregado — 3 Jul 2026)
+
+- [x] **KV-based version management** — Worker lee `latest_version` desde KV con cadena de fallback: KV → GitHub API → env var
+- [x] **Admin Panel** — Nueva sección "Gestión de Versión" para setear versión, changelog y notas
+- [x] **Video demo embebido** — Sección con YouTube iframe en la landing
+- [x] **Versioned executable names** — Descargas incluyen versión en el filename (`tpdroid-linux.v0.2.2.tar.gz`)
+- [x] **Backend cache reducido** — Refresh de versión de 6h → 15min
+- [x] Landing download links actualizados a v0.2.2
+
+---
+
+## v0.2.3 ✅ (Entregado — 3 Jul 2026)
+
+- [x] **Detección por publisher conocido** — `IsKnownGame()` compara package name contra ~85 prefijos de publishers de juegos
+- [x] **Botón 🔍 individual** — Modal por app con 3 métodos de detección (nombre, categoría, publisher)
+- [x] **Lista remota de prefijos** — `known_game_prefixes` en Worker con fallback local
+- [x] **Endpoint dumpsys raw** — `GET /api/apps/dumpsys-raw` para debug
+- [x] Docs y diagrama actualizados
+
 ---
 
 ## v0.3.0 — Hacerlo vendible (Mes 1)

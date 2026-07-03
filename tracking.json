@@ -1,7 +1,7 @@
 {
   "project": "Android Process & Notification Manager",
   "started": "2026-06-26",
-  "updated": "2026-07-02",
+  "updated": "2026-07-03",
   "phases": {
     "1_project_scaffold": { "title": "Project Scaffold", "tasks": {
       "1.1_create_directory_structure": { "title": "Create directory structure", "status": "completed", "notes": ["backend/{handlers,adb}, frontend/{js,css}, adb-binaries/{windows,linux,macos}, dist"], "decisions": [] },
@@ -135,6 +135,17 @@
       "20.14_session_token": { "title": "Session token local para defense in depth CORS", "status": "completed", "notes": ["backend/cors/token.go: generación con crypto/rand 32 bytes + middleware que valida X-Session-Token en POST", "backend/main.go: GET /api/session-token y SessionTokenMiddleware aplicado al grupo /api", "backend/ui/js/api.js: initSessionToken() fetch + header en todos los POST", "backend/ui/js/app.js: initSessionToken() llamado al inicio de initApp()", "11 tests en cors_test.go: missing/valid/invalid token, GET bypass, token length", "script/test-blocking.sh: agregado fetch de token + header X-Session-Token a los 10 POSTs"], "decisions": ["No se modifica el Worker — el token es 100% local", "Se usa endpoint separado en vez de inyectar en HTML embebido (más desacoplado)"] },
       "20.15_powershell_fingerprint": { "title": "PowerShell fallback para fingerprint en Windows", "status": "completed", "notes": ["activator/fingerprint.go: nuevo método powershellSerial() con Get-CimInstance", "Orden: wmic → PowerShell → MAC fallback", "Solo afecta runtime.GOOS == windows"], "decisions": ["Se mantiene wmic como intento primario (compatible con Windows 10-)", "PowerShell se intenta si wmic falla, MAC es último recurso"] }
     }},
+    "21_game_classification_known_publisher": { "title": "Game Classification — Known Publisher Detection", "tasks": {
+      "21.1_known_game_prefixes": { "title": "Lista de ~85 prefijos de publishers conocidos", "status": "completed", "notes": ["backend/adb/classify.go: new file with IsKnownGame() and knownGamePrefixes list", "com.dts. (Free Fire/Garena), com.supercell., com.tencent., com.activision., etc."], "decisions": [] },
+      "21.2_remote_definitions": { "title": "known_game_prefixes en RemoteDefinitions", "status": "completed", "notes": ["backend/adb/definitions.go: KnownGamePrefixes field + GetKnownGamePrefixes getter with local fallback", "cloudflare/worker.js: known_game_prefixes en GET /definitions"], "decisions": [] },
+      "21.3_individual_classify_endpoint": { "title": "POST /api/apps/classify endpoint", "status": "completed", "notes": ["backend/handlers/classify.go: GetAppClassification handler", "Devuelve: is_game, category, category_is_game, is_known_game, permissions, notifications_disabled"], "decisions": [] },
+      "21.4_dumpsys_raw_endpoint": { "title": "GET /api/apps/dumpsys-raw endpoint", "status": "completed", "notes": ["Debug endpoint que devuelve dumpsys package completo + category lines extraídas"], "decisions": [] },
+      "21.5_frontend_classify_modal": { "title": "Modal de clasificación con 3 métodos", "status": "completed", "notes": ["Botón 🔍 por app (fa-gamepad)", "Modal con 3 filas: IsGameApp, Play Store category, IsKnownGame", "Link 'View raw dumpsys' en el modal"], "decisions": [] },
+      "21.6_i18n_classify": { "title": "Claves i18n para classify", "status": "completed", "notes": ["EN/ES: classify.btn, classify.title, classify.byName, classify.byCategory, classify.known, etc."], "decisions": [] },
+      "21.7_remove_batch_classify": { "title": "Remove batch classify endpoint", "status": "completed", "notes": ["Removed GET /api/apps/classify-all endpoint + ClassifyApps function + batch button", "Reason: per-app classify is faster and more useful"], "decisions": [] },
+      "21.8_docs_diagrams": { "title": "Documentación y diagramas", "status": "completed", "notes": ["docs/game-detection.md: updated with known publisher detection and limitations", "docs/mmd/diagrams.md: added classification flow diagram", "CHANGELOG.md: v0.2.3 entry", "docs/roadmap.md: v0.2.3 entry"], "decisions": [] }
+    }}
+  },
   "errors_and_solutions": [
     { "task": "8.2", "error": "ADB binary path wrong when running from backend/", "solution": "main.go detecta si cwd termina en 'backend' y usa el padre como project root" },
     { "task": "5-6", "error": "ES6 modules no funcionan con file:// (CORS policy)", "solution": "Migrar a go:embed — frontend servido desde Go, mismo origen, ES6 modules nativos" },
@@ -151,7 +162,8 @@
     { "task": "15.1", "error": "HMAC en Worker.js requiere Web Crypto API (solo disponible en runtime moderno)", "solution": "Usar crypto.subtle.importKey/sign con SHA-256, disponible en Cloudflare Workers y Node 15+" },
     { "task": "15.2", "error": "fingerprint.go: windowsFingerprint retornaba solo string en vez de (string, error)", "solution": "Agregar , nil al return hash(...)" },
     { "task": "15.4a", "error": "Middleware.go tenía dead code tras c.AbortWithStatusJSON", "solution": "Reestructurar: if /api → JSON, else → HTML page" },
-    { "task": "15.4b", "error": "main.go: else block sin closing brace + indentación incorrecta", "solution": "Reescribir main.go completo con estructura limpia: if !licenseValid { middleware } else { routes }" }
+    { "task": "15.4b", "error": "main.go: else block sin closing brace + indentación incorrecta", "solution": "Reescribir main.go completo con estructura limpia: if !licenseValid { middleware } else { routes }" },
+    { "task": "21.3-21.5", "error": "ClassifyAllApps batch endpoint running dumpsys package for each app is extremely slow (minutes for 200+ apps)", "solution": "Replace batch classify with per-app individual classify button. Only runs dumpsys for the single app the user selects. Remove batch endpoint entirely." }
   ],
   "technical_decisions": [
     { "decision": "go:embed para servir frontend", "context": "Eliminar dependencia de file://, permitir ES6 modules nativos, un solo binario", "detail": "Frontend movido a backend/ui/, embebido con //go:embed, servido via http.FileServer en r.NoRoute" },

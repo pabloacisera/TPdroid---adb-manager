@@ -85,9 +85,14 @@ export function renderAppsTable(apps) {
       <td class="hidden sm:table-cell"><div class="cell-wrap">${notifHtml}</div></td>
       <td class="hidden lg:table-cell"><div class="cell-wrap text-xs text-gray-400">${permsHtml}</div></td>
       <td>
-        <button class="btn-action ${btnClass}" data-action="${action}" data-package="${a.package}" data-is-game="${a.is_game}" ${a.system_app ? 'disabled' : ''}>
+        <div style="display:flex; gap:4px; flex-wrap:wrap;">
+        <button class="btn-action btn-action-sm ${btnClass}" data-action="${action}" data-package="${a.package}" data-is-game="${a.is_game}" ${a.system_app ? 'disabled' : ''}>
           ${label}
         </button>
+        <button class="btn-action btn-action-sm btn-classify" data-action="classify" data-package="${a.package}" data-i18n-title="classify.btn" title="Classify">
+          <i class="fas fa-gamepad"></i>
+        </button>
+        </div>
       </td>
     `;
     tbody.appendChild(tr);
@@ -108,6 +113,54 @@ export function showPermissionsModal(pkg, permissions) {
 
 export function hidePermissionsModal() {
   document.getElementById('perms-modal').classList.add('hidden');
+}
+
+export function showClassifyModal(data) {
+  const overlay = document.getElementById('classify-modal');
+  document.getElementById('classify-modal-title').textContent = i18n.t('classify.title') + ' — ' + data.package;
+  const body = document.getElementById('classify-modal-result');
+
+  const byNameLabel = data.is_game ? i18n.t('classify.true') : i18n.t('classify.false');
+  const byNameColor = data.is_game ? '#7c3aed' : '#6B7280';
+  const catLabel = data.category_is_game ? i18n.t('classify.true') : i18n.t('classify.false');
+  const catColor = data.category_is_game ? '#7c3aed' : '#6B7280';
+  const categoryDisplay = data.category || i18n.t('classify.empty');
+  const knownLabel = data.is_known_game ? i18n.t('classify.true') : i18n.t('classify.false');
+  const knownColor = data.is_known_game ? '#22c55e' : '#6B7280';
+
+  body.innerHTML = `
+    <div style="display:grid; gap:1rem; padding:0.5rem 0;">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:0.75rem; background:#1F2937; border-radius:8px; border:1px solid #4B5563;">
+        <div>
+          <div style="font-weight:600; color:#F9FAFB;">${i18n.t('classify.byName')}</div>
+          <div style="font-size:0.8rem; color:#9CA3AF;">${i18n.t('classify.byNameDesc')}</div>
+        </div>
+        <div style="font-weight:700; font-size:1.1rem; color:${byNameColor};">${byNameLabel}</div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:0.75rem; background:#1F2937; border-radius:8px; border:1px solid #4B5563;">
+        <div>
+          <div style="font-weight:600; color:#F9FAFB;">${i18n.t('classify.byCategory')}</div>
+          <div style="font-size:0.8rem; color:#9CA3AF;">${i18n.t('classify.category')}: ${categoryDisplay}</div>
+        </div>
+        <div style="font-weight:700; font-size:1.1rem; color:${catColor};">${catLabel}</div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:0.75rem; background:#1F2937; border-radius:8px; border:1px solid #4B5563;">
+        <div>
+          <div style="font-weight:600; color:#F9FAFB;">${i18n.t('classify.known')}</div>
+          <div style="font-size:0.8rem; color:#9CA3AF;">${i18n.t('classify.knownDesc')}</div>
+        </div>
+        <div style="font-weight:700; font-size:1.1rem; color:${knownColor};">${knownLabel}</div>
+      </div>
+      <div style="text-align:center; padding-top:0.5rem;">
+        <a href="/api/apps/dumpsys-raw?package=${encodeURIComponent(data.package)}" target="_blank" style="font-size:0.75rem; color:#6B7280; text-decoration:underline;">View raw dumpsys</a>
+      </div>
+    </div>
+  `;
+  overlay.classList.remove('hidden');
+}
+
+export function hideClassifyModal() {
+  document.getElementById('classify-modal').classList.add('hidden');
 }
 
 export function showChannelsModal(pkg, items) {

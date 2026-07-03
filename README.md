@@ -12,6 +12,7 @@ El frontend está embebido en el binario Go via `go:embed`. Un solo binario, cer
 - **Forzar detención** de procesos de usuario con verificación post-stop
 - **Gestión de notificaciones** — deshabilitar/activar notificaciones por app
 - **Detección de juegos** — identifica juegos por package name, engines SDKs y permisos
+- **Clasificación por publisher conocido** — botón 🔍 por app que revela si el publisher es conocido de juegos
 - **Triple-Lock en juegos** (Android 13+) — `appops deny` + `pm revoke` + flags de permiso
 - **Filtro de solo procesos activos** (Running)
 - **Búsqueda en tiempo real** con debounce en procesos y apps

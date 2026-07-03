@@ -11,6 +11,7 @@ import (
 
 type RemoteDefinitions struct {
 	KnownNonGamePrefixes []string `json:"known_non_game_prefixes"`
+	KnownGamePrefixes    []string `json:"known_game_prefixes"`
 	AdKeywords           []string `json:"ad_keywords"`
 	GameSegments         []string `json:"game_segments"`
 	GameEngines          []string `json:"game_engines"`
@@ -66,6 +67,14 @@ func GetKnownNonGamePrefixes() []string {
 		return defs.KnownNonGamePrefixes
 	}
 	return knownNonGamePrefixes
+}
+
+func GetKnownGamePrefixes() []string {
+	defs := GetDefinitions()
+	if len(defs.KnownGamePrefixes) > 0 {
+		return defs.KnownGamePrefixes
+	}
+	return knownGamePrefixes
 }
 
 func GetAdKeywords() []string {

@@ -1,0 +1,34 @@
+---
+id: 274585eb-b61f-4e5a-98af-c8d6e5ffbff9
+---
+flowchart TD
+    A[Usuario abre http://localhost:8080] --> B[Step 1: Preparar teléfono]
+    B --> C{¿Usuario hace clic en Mi teléfono está listo?}
+    C -->|Sí| D[Step 2: Conectar vía USB]
+    C -->|No| B
+
+    D --> E[Frontend polea GET /api/status cada 2 segundos]
+    E --> F{¿device_state = device?}
+    F -->|Sí| G[Step 3: Autorizar conexión]
+    F -->|No| H{¿Timeout 60s?}
+    H -->|Sí| I[Mostrar error + botón reintentar]
+    I --> E
+    H -->|No| E
+
+    G --> J[Frontend polea GET /api/device cada 2 segundos]
+    J --> K{¿DeviceInfo autorizado = true?}
+    K -->|Sí| L[Step 4: Dashboard]
+    K -->|No| M{¿Timeout 60s?}
+    M -->|Sí| N[Mostrar mensaje: revisar pantalla del teléfono]
+    N --> J
+    M -->|No| J
+
+    L --> O[Frontend inicia heartbeat GET /api/status cada 2s]
+    O --> P{¿Dispositivo sigue conectado?}
+    P -->|Sí| Q[Normal operation: procesos, apps, ads]
+    Q --> O
+    P -->|No| R[Mostrar banner de desconexión + countdown 5s]
+    R --> S{¿Se reconecta antes del timeout?}
+    S -->|Sí| T[Ocultar banner + refrescar tab actual + toast]
+    T --> O
+    S -->|No| B

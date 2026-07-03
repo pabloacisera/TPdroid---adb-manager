@@ -630,6 +630,25 @@ document.getElementById('filter-notif-status').addEventListener('change', (e) =>
   filterAndRenderApps();
 });
 
+// === GAME CLASSIFICATION ===
+
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-action="classify"]');
+  if (!btn) return;
+  const pkg = btn.dataset.package;
+  try {
+    const data = await api.classifyApp(pkg);
+    const { showClassifyModal } = await import('./ui.js');
+    showClassifyModal(data);
+  } catch (err) {
+    showToast(i18n.t('classify.error'), 'error');
+  }
+});
+
+document.getElementById('classify-modal-close').addEventListener('click', () => {
+  import('./ui.js').then(m => m.hideClassifyModal());
+});
+
 // === TAB: ADS & NOTIFICATION SCANNER ===
 
 const adsState = {

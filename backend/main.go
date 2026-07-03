@@ -91,6 +91,9 @@ func main() {
 			api.POST("/ads/block-full", h.BlockAdSourceFull)
 			api.GET("/version", h.GetVersion)
 			api.GET("/definitions", h.GetDefinitions)
+			api.POST("/apps/classify", h.GetAppClassification)
+
+			api.GET("/apps/dumpsys-raw", h.GetDumpsysRaw)
 		}
 
 		frontendFS, _ := fs.Sub(frontendEmbed, "ui")

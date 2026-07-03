@@ -82,5 +82,14 @@ export const api = {
   async getVersionInfo() {
     const r = await fetch(`${BASE}/version`);
     return r.json();
-  }
+  },
+  async classifyApp(pkg) {
+    const r = await fetch(`${BASE}/apps/classify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Session-Token': sessionToken },
+      body: JSON.stringify({ package: pkg })
+    });
+    return r.json();
+  },
+
 };

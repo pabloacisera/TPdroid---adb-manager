@@ -1,0 +1,17 @@
+---
+id: b4af7252-4b7b-4768-848c-20552a806694
+---
+flowchart TD
+    A[Backend inicia] --> B[Goroutine:\nFetchAndApplyRemoteDefinitions]
+    B --> C[GET /definitions al Worker]
+    C --> D{Worker responde\ncon JSON válido?}
+    D -->|Sí| E{¿Datos no vacíos?}
+    E -->|Sí| F[Actualizar atomic.Value\ncon RemoteDefinitions]
+    E -->|No| G[Mantener fallback local\nhardcodeado]
+    D -->|No| G
+
+    F --> H[Getters usan datos remotos:\nGetKnownNonGamePrefixes,\nGetAdKeywords, etc.]
+    G --> H
+
+    H --> I[Si getter encuentra datos\nen remote → usa esos]
+    I --> J[Si no → devuelve\nlista hardcodeada]
