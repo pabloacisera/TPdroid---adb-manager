@@ -59,7 +59,40 @@
         </div>
       </div>
 
-      <!-- Section 3: Generate -->
+      <!-- Section 3: Version Management -->
+      <div id="section-version" class="bg-slate-800 rounded-lg p-6 mb-6">
+        <h2 class="text-lg font-semibold mb-4">Gestión de Versión</h2>
+        <div id="version-current" class="mb-4 text-sm text-gray-400">
+          Versión publicada: <span id="version-current-value" class="text-gray-100 font-mono">—</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div>
+            <label class="block text-sm text-gray-400 mb-1">Versión (ej: 0.3.0)</label>
+            <input type="text" id="version-input" class="w-full bg-slate-700 border border-slate-600 rounded px-3 py-2 text-gray-100 font-mono focus:outline-none focus:border-blue-500" placeholder="0.3.0">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-400 mb-1">Changelog (resumen)</label>
+            <input type="text" id="changelog-input" class="w-full bg-slate-700 border border-slate-600 rounded px-3 py-2 text-gray-100 focus:outline-none focus:border-blue-500" placeholder="Correcciones y mejoras">
+          </div>
+          <div>
+            <label class="block text-sm text-gray-400 mb-1">Notas (ES)</label>
+            <textarea id="notes-es-input" rows="2" class="w-full bg-slate-700 border border-slate-600 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-blue-500" placeholder="• Se corrigió..."></textarea>
+          </div>
+          <div>
+            <label class="block text-sm text-gray-400 mb-1">Notas (EN)</label>
+            <textarea id="notes-en-input" rows="2" class="w-full bg-slate-700 border border-slate-600 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-blue-500" placeholder="• Fixed..."></textarea>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <button id="btn-update-version" class="bg-blue-600 hover:bg-blue-700 px-5 py-2 rounded font-medium">Actualizar Versión</button>
+          <button id="btn-refresh-version" class="text-sm bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded">Refrescar</button>
+          <span id="version-status" class="text-sm hidden"></span>
+        </div>
+        <div id="version-error" class="text-red-400 text-sm mt-2 hidden"></div>
+        <div id="version-success" class="text-green-400 text-sm mt-2 hidden"></div>
+      </div>
+
+      <!-- Section 4: Generate -->
       <div id="section-generate" class="bg-slate-800 rounded-lg p-6 mb-6">
         <h2 class="text-lg font-semibold mb-4">Generar códigos</h2>
         <div class="flex gap-3 items-end mb-4">
@@ -329,6 +362,7 @@
           document.getElementById('btn-connect').disabled = false;
           loadStats();
           loadLicenses();
+          loadPublishedVersion();
         } catch (e) {
           showAuthError('Error de autenticación: ' + e.message);
           sessionStorage.removeItem(API_KEY_KEY);
@@ -396,6 +430,68 @@
         const ta = document.getElementById('generate-codes-textarea');
         ta.select();
         navigator.clipboard.writeText(ta.value).catch(() => {});
+      });
+
+      // Version Management
+      async function loadPublishedVersion() {
+        hideError('version-error');
+        hideError('version-success');
+        try {
+          const data = await apiFetch('/api/version');
+          if (!data) return;
+          document.getElementById('version-current-value').textContent = data.latest || '—';
+          if (data.changelog) document.getElementById('changelog-input').value = data.changelog;
+          if (data.notes_es) document.getElementById('notes-es-input').value = data.notes_es;
+          if (data.notes_en) document.getElementById('notes-en-input').value = data.notes_en;
+        } catch (e) {
+          document.getElementById('version-current-value').textContent = 'Error';
+        }
+      }
+
+      document.getElementById('btn-refresh-version').addEventListener('click', loadPublishedVersion);
+
+      document.getElementById('btn-update-version').addEventListener('click', async () => {
+        const latest_version = document.getElementById('version-input').value.trim();
+        if (!latest_version) {
+          showError('version-error', 'Ingresá un número de versión');
+          return;
+        }
+        hideError('version-error');
+        hideError('version-success');
+
+        const btn = document.getElementById('btn-update-version');
+        const statusEl = document.getElementById('version-status');
+        btn.disabled = true;
+        btn.textContent = 'Actualizando...';
+        statusEl.className = 'text-sm text-yellow-400';
+        statusEl.textContent = 'Enviando...';
+        statusEl.classList.remove('hidden');
+
+        try {
+          const data = await apiFetch('/api/update-version', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              latest_version,
+              changelog: document.getElementById('changelog-input').value.trim(),
+              notes_es: document.getElementById('notes-es-input').value.trim(),
+              notes_en: document.getElementById('notes-en-input').value.trim(),
+            }),
+          });
+          if (!data) return;
+          const successEl = document.getElementById('version-success');
+          successEl.textContent = data.message || 'Versión actualizada correctamente';
+          successEl.classList.remove('hidden');
+          document.getElementById('version-current-value').textContent = latest_version;
+          document.getElementById('version-input').value = '';
+          statusEl.classList.add('hidden');
+        } catch (e) {
+          showError('version-error', 'Error al actualizar: ' + e.message);
+          statusEl.classList.add('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Actualizar Versión';
+        }
       });
 
       // Auto-connect if key in session

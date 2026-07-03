@@ -208,8 +208,6 @@ Ver [`docs/release-process.md`](docs/release-process.md) para la guía completa 
 
 Las releases se generan **solo cuando el desarrollador decide versionar**, no en cada push.
 
-### Resumen rápido
-
 ```bash
 # 1. Taggear y pushear
 git tag vX.Y.Z
@@ -217,13 +215,8 @@ git push origin vX.Y.Z
 
 # 2. Publicar el draft en GitHub → Releases → Drafts
 
-# 3. Actualizar Worker
-cd cloudflare/
-wrangler secret put LATEST_VERSION "X.Y.Z"
-wrangler secret put DOWNLOAD_URL "https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/vX.Y.Z"
-wrangler secret put CHANGELOG "..."
-wrangler secret put NOTES_ES "..."
-wrangler secret put NOTES_EN "..."
+# 3. Actualizar versión desde el Admin Panel
+# Ir al panel → "Gestión de Versión" → ingresar versión y notas → Actualizar
 ```
 
 ## ADB Binaries

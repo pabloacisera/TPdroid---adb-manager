@@ -9,6 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 DIST_DIR="$SCRIPT_DIR/dist"
 WORKER_URL="${LICENSE_WORKER_URL:-https://tpdroid-licencias.testdeveloperrandom.workers.dev}"
 VERSION="${VERSION:-dev}"
+ARCHIVE="tpdroid-linux.${VERSION}.tar.gz"
 
 command -v go >/dev/null 2>&1 || { echo "Error: go no instalado"; exit 1; }
 mkdir -p "$DIST_DIR"
@@ -38,9 +39,9 @@ cp "$SCRIPT_DIR/tpdroid-icon-without-background.png" "$DIST_DIR/tpdroid-icon.png
 
 # Crear tarball
 cd "$SCRIPT_DIR"
-tar czf "$DIST_DIR/tpdroid-linux.tar.gz" \
+tar czf "$DIST_DIR/$ARCHIVE" \
   -C "$DIST_DIR" \
   tpdroid activator-linux adb install.sh tpdroid-icon.png
 
-echo "-> $DIST_DIR/tpdroid-linux.tar.gz"
+echo "-> $DIST_DIR/$ARCHIVE"
 echo "OK: Archivo listo para distribuir."

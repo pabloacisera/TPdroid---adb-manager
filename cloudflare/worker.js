@@ -1,22 +1,27 @@
 // Cloudflare Worker — Sistema de Licencias TPDroid
 // Endpoints:
-//   POST /activar    — Activa un código con un hw_id
-//   POST /revalidar  — Revalida un archivo .lic existente
+//   POST /admin/version  — Actualiza versión en KV (admin)
+//   POST /activar        — Activa un código con un hw_id
+//   POST /revalidar      — Revalida un archivo .lic existente
 
 // Environment variables:
 //   SUPABASE_URL        — https://<project>.supabase.co
 //   SUPABASE_SERVICE_KEY — service_role key (admin)
 //   LICENSE_SECRET      — secreto para HMAC
 
+// KV namespace: CONFIG (bound in wrangler.toml)
+//   Keys: latest_version, changelog, notes_es, notes_en, updated_at
+
 // ─── Rate limiting (in-memory sliding window) ──────────
 // Nota: en producción con múltiples isolates esto es aproximado,
 // pero sigue siendo una barrera efectiva contra fuerza bruta.
 const rateLimitWindows = {
-  '/activar':    { max: 5,  windowSec: 60 },
-  '/revalidar':  { max: 30, windowSec: 60 },
-  '/revocar':    { max: 10, windowSec: 60 },
-  '/version':    { max: 60, windowSec: 60 },
-  '/definitions': { max: 60, windowSec: 60 },
+  '/admin/version': { max: 10, windowSec: 60 },
+  '/activar':       { max: 5,  windowSec: 60 },
+  '/revalidar':     { max: 30, windowSec: 60 },
+  '/revocar':       { max: 10, windowSec: 60 },
+  '/version':       { max: 60, windowSec: 60 },
+  '/definitions':   { max: 60, windowSec: 60 },
 };
 
 const rateLimitStore = new Map();
@@ -58,7 +63,7 @@ export default {
         headers: {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type',
+          'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Secret',
         },
       });
     }
@@ -88,6 +93,8 @@ export default {
 
     try {
       switch (url.pathname) {
+        case '/admin/version':
+          return handleAdminVersion(request, env);
         case '/activar':
           return handleActivar(request, env);
         case '/revalidar':
@@ -226,19 +233,92 @@ async function handleRevocar(request, env) {
 }
 
 // ─── GET /version ──────────────────────────────────────
+// Fallback chain: KV → GitHub API → env var
 
 async function handleGetVersion(env) {
-  const latest    = env.LATEST_VERSION || '0.2.0';
-  const changelog = env.CHANGELOG      || 'Nueva actualización de aplicación disponible';
-  const notesES   = env.NOTES_ES       || '';
-  const notesEN   = env.NOTES_EN       || '';
+  const kvLatest = env.CONFIG ? await env.CONFIG.get('latest_version') : null;
+  if (kvLatest) {
+    const changelog = await env.CONFIG.get('changelog') || '';
+    const notesES   = await env.CONFIG.get('notes_es') || '';
+    const notesEN   = await env.CONFIG.get('notes_en') || '';
+    return jsonResponse({
+      latest: kvLatest,
+      download_url: 'https://github.com/pabloacisera/TPdroid---adb-manager/releases/latest',
+      changelog,
+      notes_es: notesES,
+      notes_en: notesEN,
+    });
+  }
+
+  // Fallback: GitHub API
+  try {
+    const res = await fetch(
+      'https://api.github.com/repos/pabloacisera/TPdroid---adb-manager/releases/latest',
+      { headers: { 'User-Agent': 'TPdroid-worker' } }
+    );
+    if (res.ok) {
+      const data = await res.json();
+      const latest = (data.tag_name || '').replace(/^v/, '');
+      if (latest) {
+        return jsonResponse({
+          latest,
+          download_url: data.html_url,
+          changelog: data.body || '',
+          notes_es: '',
+          notes_en: '',
+        });
+      }
+    }
+  } catch (_) {
+    // fall through to env var
+  }
+
+  // Final fallback: env vars
+  return jsonResponse({
+    latest:    env.LATEST_VERSION || '0.2.0',
+    download_url: 'https://github.com/pabloacisera/TPdroid---adb-manager/releases/latest',
+    changelog: env.CHANGELOG || '',
+    notes_es:  env.NOTES_ES  || '',
+    notes_en:  env.NOTES_EN  || '',
+  });
+}
+
+// ─── POST /admin/version ───────────────────────────────
+
+async function handleAdminVersion(request, env) {
+  const adminSecret = request.headers.get('X-Admin-Secret');
+  if (!adminSecret || adminSecret !== env.ADMIN_SECRET) {
+    return jsonResponse({ error: 'No autorizado' }, 401);
+  }
+
+  if (!env.CONFIG) {
+    return jsonResponse({ error: 'KV namespace no configurado' }, 500);
+  }
+
+  const body = await request.json();
+  const { latest_version, changelog, notes_es, notes_en } = body;
+
+  if (!latest_version || typeof latest_version !== 'string') {
+    return jsonResponse({ error: 'latest_version es requerido' }, 400);
+  }
+
+  const now = new Date().toISOString();
+  await env.CONFIG.put('latest_version', latest_version.trim());
+  await env.CONFIG.put('updated_at', now);
+
+  if (changelog) await env.CONFIG.put('changelog', changelog);
+  else await env.CONFIG.delete('changelog');
+
+  if (notes_es) await env.CONFIG.put('notes_es', notes_es);
+  else await env.CONFIG.delete('notes_es');
+
+  if (notes_en) await env.CONFIG.put('notes_en', notes_en);
+  else await env.CONFIG.delete('notes_en');
 
   return jsonResponse({
-    latest,
-    download_url: 'https://github.com/pabloacisera/TPdroid---adb-manager/releases/latest',
-    changelog,
-    notes_es: notesES,
-    notes_en: notesEN,
+    success: true,
+    message: `Versión actualizada a ${latest_version}`,
+    updated_at: now,
   });
 }
 

@@ -22,6 +22,7 @@ fi
 mkdir -p "$DIST_DIR"
 
 VERSION="${VERSION:-dev}"
+SETUP="TPDroid-Setup.${VERSION}.exe"
 
 # 4. Compilar binario Windows
 echo "Compilando tpdroid.exe para Windows (v${VERSION})..."
@@ -38,8 +39,9 @@ GOOS=windows GOARCH=amd64 go build \
 echo "-> $DIST_DIR/activator.exe"
 
 # 6. Generar instalador NSIS
-echo "Generando TPDroid-Setup.exe..."
+echo "Generando $SETUP..."
 cd "$SCRIPT_DIR"
 makensis installer/tpdroid.nsi
-echo "-> $DIST_DIR/TPDroid-Setup.exe"
-echo "OK: Instalador listo en $DIST_DIR/TPDroid-Setup.exe"
+mv "$DIST_DIR/TPDroid-Setup.exe" "$DIST_DIR/$SETUP"
+echo "-> $DIST_DIR/$SETUP"
+echo "OK: Instalador listo en $DIST_DIR/$SETUP"

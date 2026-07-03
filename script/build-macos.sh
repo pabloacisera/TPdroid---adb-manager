@@ -82,21 +82,21 @@ cd "$SCRIPT_DIR"
 
 # Si hay lipo (macOS nativo) → un solo binario universal
 if [ -f "$DIST_DIR/tpdroid-macos" ]; then
-  tar czf "$DIST_DIR/tpdroid-macos.tar.gz" \
+  tar czf "$DIST_DIR/tpdroid-macos.${VERSION}.tar.gz" \
     -C "$DIST_DIR" \
     tpdroid-macos activator-macos adb-macos install-macos.sh
 else
   # CI Linux → dos tarballs separados por arquitectura
-  tar czf "$DIST_DIR/tpdroid-macos-amd64.tar.gz" \
+  tar czf "$DIST_DIR/tpdroid-macos-amd64.${VERSION}.tar.gz" \
     -C "$DIST_DIR" \
     tpdroid-macos-amd64 activator-macos-amd64 adb-macos install-macos.sh
 
-  tar czf "$DIST_DIR/tpdroid-macos-arm64.tar.gz" \
+  tar czf "$DIST_DIR/tpdroid-macos-arm64.${VERSION}.tar.gz" \
     -C "$DIST_DIR" \
     tpdroid-macos-arm64 activator-macos-arm64 adb-macos install-macos.sh
 
-  echo "-> $DIST_DIR/tpdroid-macos-amd64.tar.gz"
-  echo "-> $DIST_DIR/tpdroid-macos-arm64.tar.gz"
+  echo "-> $DIST_DIR/tpdroid-macos-amd64.${VERSION}.tar.gz"
+  echo "-> $DIST_DIR/tpdroid-macos-arm64.${VERSION}.tar.gz"
 fi
 
 echo "OK: Archivos macOS listos en $DIST_DIR/"

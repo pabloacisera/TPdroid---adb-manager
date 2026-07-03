@@ -49,7 +49,7 @@ func (c *Cache) Get() VersionInfo {
 }
 
 func (c *Cache) startBackgroundChecker() {
-	interval := 6 * time.Hour
+	interval := 15 * time.Minute
 	for {
 		time.Sleep(interval)
 		c.refresh()

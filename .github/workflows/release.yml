@@ -38,7 +38,7 @@ jobs:
           draft: false
           generate_release_notes: true
           files: |
-            dist/tpdroid-linux.tar.gz
-            dist/TPDroid-Setup.exe
-            dist/tpdroid-macos-amd64.tar.gz
-            dist/tpdroid-macos-arm64.tar.gz
+            dist/tpdroid-linux.${{ env.VERSION }}.tar.gz
+            dist/TPDroid-Setup.${{ env.VERSION }}.exe
+            dist/tpdroid-macos-amd64.${{ env.VERSION }}.tar.gz
+            dist/tpdroid-macos-arm64.${{ env.VERSION }}.tar.gz

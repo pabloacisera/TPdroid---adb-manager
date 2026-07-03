@@ -11,6 +11,8 @@ import os
 os.environ["SUPABASE_URL"] = "http://fake-supabase.test"
 os.environ["SUPABASE_SERVICE_KEY"] = "fake-key"
 os.environ["ADMIN_API_KEY"] = "test-api-key"
+os.environ["WORKER_URL"] = "http://fake-worker.test"
+os.environ["WORKER_ADMIN_SECRET"] = "test-worker-secret"
 
 import re
 import sys
@@ -258,3 +260,92 @@ def test_generate_cantidad_limits():
         )
         assert resp.status_code == 400, \
             f"cantidad={cantidad_invalida}: esperado 400, recibido {resp.status_code}"
+
+
+# ─── Version Management Tests ─────────────────────────────
+
+
+def test_update_version_requires_auth():
+    """POST /api/update-version debe requerir X-API-Key."""
+    client = get_test_client()
+    resp = client.post("/api/update-version", json={"latest_version": "0.3.0"})
+    assert resp.status_code == 403, f"Esperado 403, recibido {resp.status_code}"
+
+
+def test_update_version_rejects_empty_version():
+    """POST /api/update-version debe rechazar latest_version vacío (Pydantic validation)."""
+    client = get_test_client()
+    resp = client.post(
+        "/api/update-version",
+        json={"latest_version": ""},
+        headers={"X-API-Key": "test-api-key"},
+    )
+    assert resp.status_code == 422, f"Esperado 422, recibido {resp.status_code}"
+
+
+def test_update_version_proxies_to_worker():
+    """POST /api/update-version debe llamar al Worker con X-Admin-Secret."""
+    client = get_test_client()
+    with patch("httpx.post") as mock_post:
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {"success": True, "message": "Versión actualizada a 0.3.0", "updated_at": "2026-07-03T00:00:00Z"}
+        mock_resp.raise_for_status = MagicMock()
+        mock_post.return_value = mock_resp
+
+        resp = client.post(
+            "/api/update-version",
+            json={"latest_version": "0.3.0", "changelog": "Test release", "notes_es": "Nota ES", "notes_en": "Note EN"},
+            headers={"X-API-Key": "test-api-key"},
+        )
+        assert resp.status_code == 200, f"Esperado 200, recibido {resp.status_code}"
+        data = resp.json()
+        assert data["success"] is True
+        assert data["message"] == "Versión actualizada a 0.3.0"
+
+        # Verificar que llamó al worker correctamente
+        mock_post.assert_called_once()
+        args, kwargs = mock_post.call_args
+        assert "http://fake-worker.test/admin/version" in str(args[0]) or args[0] == "http://fake-worker.test/admin/version"
+        assert kwargs["headers"]["X-Admin-Secret"] == "test-worker-secret"
+        assert kwargs["json"]["latest_version"] == "0.3.0"
+
+
+def test_get_version_requires_auth():
+    """GET /api/version debe requerir X-API-Key."""
+    client = get_test_client()
+    resp = client.get("/api/version")
+    assert resp.status_code == 403, f"Esperado 403, recibido {resp.status_code}"
+
+
+def test_get_version_returns_published():
+    """GET /api/version debe devolver la versión publicada desde el Worker."""
+    client = get_test_client()
+    with patch("httpx.get") as mock_get:
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {"latest": "0.3.0", "changelog": "Test", "notes_es": "", "notes_en": ""}
+        mock_resp.raise_for_status = MagicMock()
+        mock_get.return_value = mock_resp
+
+        resp = client.get("/api/version", headers={"X-API-Key": "test-api-key"})
+        assert resp.status_code == 200, f"Esperado 200, recibido {resp.status_code}"
+        data = resp.json()
+        assert data["latest"] == "0.3.0"
+        assert data["configured"] is True
+
+
+def test_update_version_worker_auth_failure():
+    """POST /api/update-version debe manejar 401 del Worker."""
+    client = get_test_client()
+    with patch("httpx.post") as mock_post:
+        mock_resp = MagicMock()
+        mock_resp.status_code = 401
+        mock_post.return_value = mock_resp
+
+        resp = client.post(
+            "/api/update-version",
+            json={"latest_version": "0.5.0"},
+            headers={"X-API-Key": "test-api-key"},
+        )
+        assert resp.status_code == 502, f"Esperado 502, recibido {resp.status_code}"

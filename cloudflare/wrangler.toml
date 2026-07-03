@@ -5,3 +5,7 @@ workers_dev = true
 
 [vars]
 SUPABASE_URL = "https://udkevgfquhlyraanfwfl.supabase.co"
+
+[[kv_namespaces]]
+binding = "CONFIG"
+id = "29e106b19c3942549edd906d360de62f"

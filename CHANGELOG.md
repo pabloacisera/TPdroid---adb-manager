@@ -1,5 +1,48 @@
 # Changelog
 
+## v0.2.2 — Version Management System (2026-07-03)
+
+### Architecture Change: KV-based Version Management
+
+**Problem**: When a new release was tagged, the Cloudflare Worker's `LATEST_VERSION` env var had to be manually updated via `wrangler secret put`. The landing page and embedded update bell would not reflect the new version until this manual step was completed. Additionally, the backend version cache refreshed every 6 hours, meaning embedded UI users could wait up to 6 hours to see an update notification.
+
+**Solution**: Three-part system:
+1. **KV Store** — License worker reads `latest_version` from Cloudflare KV (written by admin panel), with fallback chain: KV → GitHub API → env var
+2. **Admin Panel** — New "Version" section allows the developer to set version, changelog, and notes manually with immediate effect
+3. **Backend Cache** — Refresh interval reduced from 6 hours to 15 minutes
+
+### Versioned Executable Names
+
+Executable filenames now include the version number (e.g., `tpdroid-linux.0.2.2.tar.gz`) so users can immediately identify which version a downloaded file contains.
+
+### Changes
+
+- **cloudflare/wrangler.toml**: Added `tpdroid-config` KV namespace binding
+- **cloudflare/worker.js**:
+  - New `POST /admin/version` endpoint (authenticated via `X-Admin-Secret`)
+  - `GET /version` now reads from KV first (immediate), falls back to GitHub API (automatic with every release), falls back to env var (manual configured)
+- **backend/version/client.go**: Cache refresh interval reduced from 6h → 15min
+- **api_admin/main.py**: New `POST /api/update-version` endpoint proxied to license worker
+- **api_admin/static/index.html**: New "Version Management" section with form to set version, changelog, and notes
+- **docs/**: Updated release-process, update-notifications, admin-panel, and deploy docs
+
+### Propagation Timeline (post-fix)
+
+| Stage | Max time |
+|-------|----------|
+| Admin clicks "Update" in panel | 0s |
+| KV propagation (global) | ~5s |
+| Landing page (next page load) | immediate |
+| Landing page (already open) | ≤30s (setInterval) |
+| Backend cache refresh | ≤15 min |
+| Embedded UI bell (checks every 30min) | ≤15 min (backend already refreshed) |
+
+### Testing
+
+- **Worker tests**: KV read/write, fallback chain, auth requirements
+- **Admin panel tests**: endpoint proxy, auth validation, field validation
+- **Go tests**: existing version tests unchanged
+
 ## v0.2.0 (2026-06-30)
 
 ### Features

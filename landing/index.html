@@ -108,6 +108,26 @@ strong { color: #F9FAFB; }
 .footer { border-top: 1px solid #4B5563; padding: 2rem 0; text-align: center; font-size: 0.85rem; color: #6B7280; }
 .footer a { color: #9CA3AF; }
 /* Responsive */
+/* Video */
+.video-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+  padding-bottom: 56.25%;
+  height: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: 0 4px 30px rgba(0,0,0,0.3);
+}
+.video-wrapper iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+}
 @media (max-width: 768px) {
   h1 { font-size: 1.75rem; }
   .hero { padding: 3rem 0 2rem; }
@@ -192,6 +212,15 @@ strong { color: #F9FAFB; }
     </div>
   </div>
 </section>
+<!-- Video Demo -->
+<section class="section section-alt">
+  <div class="container">
+    <h2 class="text-center" data-i18n="demo.title" style="text-align:center">Video Demo <span class="badge-dev" data-i18n="demo.badge">MVP</span></h2>
+    <div class="video-wrapper">
+      <iframe src="https://www.youtube-nocookie.com/embed/rq2MtYqCjwQ" title="TPDroid Demo" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+    </div>
+  </div>
+</section>
 <!-- Downloads -->
 <section id="downloads" class="section">
   <div class="container">
@@ -201,19 +230,19 @@ strong { color: #F9FAFB; }
       <div class="download-card">
         <h3 data-i18n="downloads.linux.title">Linux</h3>
         <p data-i18n="downloads.linux.desc">Binario listo para ejecutar. Incluye instalador automático (solo requiere Linux x64).</p>
-        <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.1.1/tpdroid-linux.tar.gz" class="btn btn-outline" data-i18n="downloads.linux.cta">Descargar .tar.gz</a>
+        <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.2.1/tpdroid-linux.v0.2.1.tar.gz" class="btn btn-outline" data-i18n="downloads.linux.cta">Descargar .tar.gz</a>
       </div>
       <div class="download-card">
         <h3 data-i18n="downloads.windows.title">Windows</h3>
         <p data-i18n="downloads.windows.desc">Instalador NSIS. Incluye ADB embebido y activator de licencia.</p>
-        <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.1.1/TPDroid-Setup.exe" class="btn btn-outline" data-i18n="downloads.windows.cta">Descargar .exe</a>
+        <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.2.1/TPDroid-Setup.v0.2.1.exe" class="btn btn-outline" data-i18n="downloads.windows.cta">Descargar .exe</a>
       </div>
       <div class="download-card">
         <h3 data-i18n="downloads.macos.title">macOS</h3>
         <p data-i18n="downloads.macos.desc">Binario universal para Apple Silicon (M1/M2/M3) e Intel (x64). Incluye script de instalación.</p>
         <div style="display:flex; gap:0.75rem; margin-top:auto;">
-          <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.1.1/tpdroid-macos-arm64.tar.gz" class="btn btn-outline" style="flex:1" data-i18n="downloads.macos.arm64">Apple Silicon</a>
-          <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.1.1/tpdroid-macos-amd64.tar.gz" class="btn btn-outline" style="flex:1" data-i18n="downloads.macos.amd64">Intel (x64)</a>
+          <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.2.1/tpdroid-macos-arm64.v0.2.1.tar.gz" class="btn btn-outline" style="flex:1" data-i18n="downloads.macos.arm64">Apple Silicon</a>
+          <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.2.1/tpdroid-macos-amd64.v0.2.1.tar.gz" class="btn btn-outline" style="flex:1" data-i18n="downloads.macos.amd64">Intel (x64)</a>
         </div>
       </div>
     </div>
@@ -349,6 +378,7 @@ const i18n = {
     "hero.subtitle": "Gestion\u00e1 tu tel\u00e9fono Android desde la PC. Deten\u00e9 procesos, bloque\u00e1 notificaciones molestas y limpi\u00e1 publicidad. Sin root, sin complicaciones.",
     "hero.download": "Descargar",
     "hero.docs": "Documentaci\u00f3n",
+    "demo.title": "Video Demo",
     "features.title": "Caracter\u00edsticas",
     "features.proc.title": "Procesos en tiempo real",
     "features.proc.desc": "Lista procesos con PID, nombre, UID y estado. Filtro Running-only, b\u00fasqueda y paginaci\u00f3n.",
@@ -433,6 +463,7 @@ const i18n = {
     "hero.subtitle": "Manage your Android phone from your PC. Stop processes, block intrusive notifications, and clean ads. No root, no hassle.",
     "hero.download": "Download",
     "hero.docs": "Documentation",
+    "demo.title": "Video Demo",
     "features.title": "Features",
     "features.proc.title": "Real-time Processes",
     "features.proc.desc": "List processes with PID, name, UID and state. Running-only filter, search and pagination.",
@@ -544,12 +575,27 @@ document.querySelectorAll('.download-card .btn').forEach(btn => {
     document.querySelectorAll('.download-card a[href*="/releases/download/"]').forEach(el => {
       const href = el.getAttribute('href');
       if (!href) return;
-      el.setAttribute('href', href.replace(/v\d+\.\d+\.\d+/, 'v' + ver));
+      el.setAttribute('href', href.replace(/v\d+\.\d+\.\d+/g, 'v' + ver));
     });
   } catch (e) {
     console.warn('Version fetch failed, using default download links');
   }
 })();
+
+// ── Re-fetch version every 60s for users with page open ─
+setInterval(async () => {
+  try {
+    const res = await fetch(WORKER_URL + '/version');
+    const data = await res.json();
+    const ver = data.latest || '';
+    if (!ver) return;
+    document.querySelectorAll('.download-card a[href*="/releases/download/"]').forEach(el => {
+      const href = el.getAttribute('href');
+      if (!href) return;
+      el.setAttribute('href', href.replace(/v\d+\.\d+\.\d+/g, 'v' + ver));
+    });
+  } catch (_) { /* silent */ }
+}, 60_000);
 </script>
 </body>
 </html>

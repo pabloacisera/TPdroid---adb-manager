@@ -17,13 +17,15 @@ load_dotenv()
 import httpx
 from urllib.parse import quote as url_quote
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 app = FastAPI(title="TPDroid - Admin Licencias")
 
 SUPABASE_URL = os.environ["SUPABASE_URL"]
 SUPABASE_KEY = os.environ["SUPABASE_SERVICE_KEY"]
 ADMIN_KEY = os.environ.get("ADMIN_API_KEY", "")
+WORKER_URL = os.environ.get("WORKER_URL", "").rstrip("/")
+WORKER_ADMIN_SECRET = os.environ.get("WORKER_ADMIN_SECRET", "")
 SUPABASE_HEADERS = {
     "Content-Type": "application/json",
     "apiKey": SUPABASE_KEY,
@@ -214,6 +216,50 @@ def stats(auth: None = Depends(verify_admin)):
         "revocadas": revocadas,
         "disponibles": disponibles,
     }
+
+
+# ─── Version Management ─────────────────────────────────
+
+class UpdateVersionRequest(BaseModel):
+    latest_version: str = Field(min_length=1)
+    changelog: str = ""
+    notes_es: str = ""
+    notes_en: str = ""
+
+
+@app.get("/api/version")
+def get_published_version(auth: None = Depends(verify_admin)):
+    if not WORKER_URL:
+        return {"latest": "", "updated_at": None, "configured": False}
+    try:
+        resp = httpx.get(f"{WORKER_URL}/version", timeout=5)
+        resp.raise_for_status()
+        data = resp.json()
+        return {"latest": data.get("latest", ""), "changelog": data.get("changelog", ""), "notes_es": data.get("notes_es", ""), "notes_en": data.get("notes_en", ""), "configured": True}
+    except Exception as e:
+        return {"latest": "", "updated_at": None, "error": str(e), "configured": True}
+
+
+@app.post("/api/update-version")
+def update_version(body: UpdateVersionRequest, auth: None = Depends(verify_admin)):
+    if not WORKER_URL or not WORKER_ADMIN_SECRET:
+        raise HTTPException(500, "WORKER_URL y WORKER_ADMIN_SECRET no configurados")
+    try:
+        resp = httpx.post(
+            f"{WORKER_URL}/admin/version",
+            headers={
+                "Content-Type": "application/json",
+                "X-Admin-Secret": WORKER_ADMIN_SECRET,
+            },
+            json=body.model_dump(),
+            timeout=10,
+        )
+        if resp.status_code == 401:
+            raise HTTPException(502, "Worker rechazó la autenticación (ADMIN_SECRET incorrecto)")
+        resp.raise_for_status()
+        return resp.json()
+    except httpx.RequestError as e:
+        raise HTTPException(502, f"Error de conexión con el Worker: {e}")
 
 
 # ─── Static UI ───────────────────────────────────────────
