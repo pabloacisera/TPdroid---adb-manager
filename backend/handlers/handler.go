@@ -10,6 +10,11 @@ import (
 
 const deviceCacheTTL = 3 * time.Second
 
+// Handler centraliza el estado compartido entre todos los HTTP handlers.
+// AdbPath: ruta al binario ADB según el SO actual.
+// Serial: serial del dispositivo cacheado (se invalida si se desconecta).
+// VersionCache: cache de versiones con background poll (puede ser nil en modo dev).
+// deviceCache/deviceCacheTime: cache temporal de lista de dispositivos (TTL 3s).
 type Handler struct {
 	mu      sync.RWMutex
 	AdbPath string
@@ -21,10 +26,13 @@ type Handler struct {
 	deviceCacheTime time.Time
 }
 
+// New crea un Handler con la ruta al binario ADB.
+// El serial se descubre dinámicamente en la primera llamada a GetStatus/ResolveSerial.
 func New(adbPath string) *Handler {
 	return &Handler{AdbPath: adbPath}
 }
 
+// setSerial actualiza el serial cacheado con protección de concurrencia (sync.RWMutex).
 func (h *Handler) setSerial(serial string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -55,6 +63,10 @@ func (h *Handler) GetDevicesCached() ([]adb.DeviceEntry, error) {
 	return devices, nil
 }
 
+// ResolveSerial devuelve el serial del primer dispositivo autorizado.
+// Si el serial cacheado ya no está conectado (verificado contra adb devices), lo invalida
+// y busca otro. Retorna "" si no hay ningún dispositivo disponible.
+// Es llamada por todos los handlers que necesitan ejecutar comandos ADB.
 func (h *Handler) ResolveSerial() string {
 	devices, err := h.GetDevicesCached()
 	if err != nil {

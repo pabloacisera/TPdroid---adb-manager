@@ -37,6 +37,14 @@ SUPABASE_HEADERS = {
 # ─── Auth ────────────────────────────────────────────────
 
 def verify_admin(x_api_key: str = Header(None)):
+    """Valida el header X-API-Key contra ADMIN_API_KEY.
+
+    Args:
+        x_api_key: Header recibido en la request.
+
+    Raises:
+        HTTPException 403 si la key no coincide o falta (cuando ADMIN_KEY está configurada).
+    """
     if ADMIN_KEY and x_api_key != ADMIN_KEY:
         raise HTTPException(403, "Acceso denegado")
 
@@ -44,6 +52,14 @@ def verify_admin(x_api_key: str = Header(None)):
 # ─── Helpers ─────────────────────────────────────────────
 
 def generate_code() -> str:
+    """Genera un código de licencia con formato TPD-XXXX-XXXX-XXXX.
+
+    Cada X es alfanumérico mayúsculo (A-Z, 0-9) generado con secrets.choice
+    para seguridad criptográfica.
+
+    Returns:
+        str: Código en formato TPD-XXXX-XXXX-XXXX.
+    """
     def block():
         return "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(4))
     return f"TPD-{block()}-{block()}-{block()}"
@@ -94,6 +110,20 @@ def list_codes(
     limit: int = Query(50, ge=1, le=500),
     auth: None = Depends(verify_admin),
 ):
+    """Lista códigos de licencia con filtros opcionales y paginación.
+
+    Args:
+        email: Filtrar por email (búsqueda parcial, ILIKE).
+        status: "disponible", "activa" o "revocada".
+        page: Número de página (default 1, min 1).
+        limit: Items por página (default 50, max 500).
+
+    Returns:
+        PaginatedCodesResponse con datos, total, página y total_pages.
+
+    Raises:
+        HTTPException 403 si la API key es inválida.
+    """
     base_url = f"{SUPABASE_URL}/rest/v1/licencias"
 
     filters = []
@@ -131,6 +161,17 @@ def list_codes(
 
 @app.get("/api/codes/{codigo}", response_model=CodeResponse)
 def get_code(codigo: str, auth: None = Depends(verify_admin)):
+    """Obtiene el detalle de un código de licencia específico.
+
+    Args:
+        codigo: Código en formato TPD-XXXX-XXXX-XXXX.
+
+    Returns:
+        CodeResponse con datos del código.
+
+    Raises:
+        HTTPException 404 si el código no existe.
+    """
     resp = httpx.get(
         f"{SUPABASE_URL}/rest/v1/licencias?codigo=eq.{codigo}&limit=1",
         headers=SUPABASE_HEADERS,
@@ -144,6 +185,17 @@ def get_code(codigo: str, auth: None = Depends(verify_admin)):
 
 @app.post("/api/codes/generate", response_model=GenerateResponse)
 def generate_codes(body: GenerateRequest, auth: None = Depends(verify_admin)):
+    """Genera uno o múltiples códigos de licencia nuevos.
+
+    Args:
+        body: GenerateRequest con cantidad (1-100) de códigos a generar.
+
+    Returns:
+        GenerateResponse con lista de códigos generados.
+
+    Raises:
+        HTTPException 400 si la cantidad está fuera de rango.
+    """
     if body.cantidad < 1 or body.cantidad > 100:
         raise HTTPException(400, "La cantidad debe ser entre 1 y 100")
 
@@ -167,6 +219,18 @@ def generate_codes(body: GenerateRequest, auth: None = Depends(verify_admin)):
 
 @app.delete("/api/codes/{codigo}")
 def delete_code(codigo: str, auth: None = Depends(verify_admin)):
+    """Elimina o revoca un código de licencia según su estado.
+
+    Si el código no fue usado: lo elimina físicamente de Supabase.
+    Si el código está en uso: lo marca como revocado (patch).
+
+    Args:
+        codigo: Código a eliminar/revocar.
+
+    Raises:
+        HTTPException 404 si el código no existe.
+        HTTPException 409 si ya estaba revocado.
+    """
     resp = httpx.get(
         f"{SUPABASE_URL}/rest/v1/licencias?codigo=eq.{codigo}&limit=1",
         headers=SUPABASE_HEADERS,
@@ -200,6 +264,13 @@ def delete_code(codigo: str, auth: None = Depends(verify_admin)):
 
 @app.get("/api/stats")
 def stats(auth: None = Depends(verify_admin)):
+    """Retorna estadísticas de licencias: total, activas, revocadas y disponibles.
+
+    Se calcula desde Supabase en tiempo real (no hay cache).
+
+    Returns:
+        StatsResponse con total, activas, revocadas, disponibles.
+    """
     resp = httpx.get(
         f"{SUPABASE_URL}/rest/v1/licencias?select=codigo,usado,revocado",
         headers=SUPABASE_HEADERS,
@@ -229,6 +300,13 @@ class UpdateVersionRequest(BaseModel):
 
 @app.get("/api/version")
 def get_published_version(auth: None = Depends(verify_admin)):
+    """Obtiene la versión actual publicada desde el Worker de Cloudflare.
+
+    El Worker lee de KV (escrito por el admin panel), con fallback a GitHub API y env vars.
+
+    Returns:
+        Dict con latest, changelog, notes_es, notes_en, configured.
+    """
     if not WORKER_URL:
         return {"latest": "", "updated_at": None, "configured": False}
     try:
@@ -242,6 +320,15 @@ def get_published_version(auth: None = Depends(verify_admin)):
 
 @app.post("/api/update-version")
 def update_version(body: UpdateVersionRequest, auth: None = Depends(verify_admin)):
+    """Actualiza la versión publicada escribiendo en Cloudflare KV via el Worker.
+
+    Args:
+        body: UpdateVersionRequest con latest_version, changelog y notas ES/EN.
+
+    Raises:
+        HTTPException 500 si WORKER_URL o WORKER_ADMIN_SECRET no están configurados.
+        HTTPException 502 si el Worker rechaza la autenticación o falla la conexión.
+    """
     if not WORKER_URL or not WORKER_ADMIN_SECRET:
         raise HTTPException(500, "WORKER_URL y WORKER_ADMIN_SECRET no configurados")
     try:
@@ -274,4 +361,9 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 @app.get("/")
 def index():
+    """Sirve el panel de administración HTML estático.
+
+    Returns:
+        FileResponse con static/index.html.
+    """
     return FileResponse(os.path.join(STATIC_DIR, "index.html"))

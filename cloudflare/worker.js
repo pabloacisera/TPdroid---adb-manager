@@ -26,6 +26,12 @@ const rateLimitWindows = {
 
 const rateLimitStore = new Map();
 
+/**
+ * Limpia timestamps expirados del rate limit store.
+ * @param {string} key - Clave del rate limit (path:ip).
+ * @param {number} windowMs - Ventana de tiempo en milisegundos.
+ * @returns {number[]} Timestamps aún vigentes.
+ */
 function cleanOldTimestamps(key, windowMs) {
   const now = Date.now();
   const timestamps = rateLimitStore.get(key) || [];
@@ -38,6 +44,13 @@ function cleanOldTimestamps(key, windowMs) {
   return filtered;
 }
 
+/**
+ * Verifica si una request supera el límite de rate para su ruta.
+ * Usa sliding window en memoria (aproximado en multi-isolate).
+ * @param {string} path - Ruta del endpoint.
+ * @param {string} clientIp - IP del cliente.
+ * @returns {boolean} true si la request está dentro del límite.
+ */
 function checkRateLimit(path, clientIp) {
   const cfg = rateLimitWindows[path];
   if (!cfg) return true;
@@ -53,6 +66,13 @@ function checkRateLimit(path, clientIp) {
 }
 
 export default {
+  /**
+   * Maneja todas las requests entrantes al Worker.
+   * Enruta por método + path, aplica CORS preflight y rate limiting.
+   * @param {Request} request
+   * @param {{ SUPABASE_URL: string, SUPABASE_SERVICE_KEY: string, LICENSE_SECRET: string, CONFIG: KVNamespace, ADMIN_SECRET: string, LATEST_VERSION?: string, CHANGELOG?: string, NOTES_ES?: string, NOTES_EN?: string }} env
+   * @returns {Promise<Response>}
+   */
   async fetch(request, env) {
     const url = new URL(request.url);
     const method = request.method;
@@ -112,6 +132,13 @@ export default {
 
 // ─── Handlers ──────────────────────────────────────────
 
+/**
+ * Activa un código de licencia vinculándolo a un HW ID.
+ * Valida el código en Supabase, lo marca como usado, y genera archivo .lic firmado con HMAC.
+ * @param {Request} request
+ * @param {*} env
+ * @returns {Promise<Response>}
+ */
 async function handleActivar(request, env) {
   const { codigo, hw_id, email } = await request.json();
 
@@ -159,6 +186,15 @@ async function handleActivar(request, env) {
   });
 }
 
+/**
+ * Revalida un archivo .lic existente. Checks:
+ * 1. Firma HMAC del .lic es válida
+ * 2. HW ID actual coincide con el registrado
+ * 3. Licencia sigue activa en Supabase (no revocada)
+ * @param {Request} request
+ * @param {*} env
+ * @returns {Promise<Response>}
+ */
 async function handleRevalidar(request, env) {
   const { lic, current_hw_id } = await request.json();
 
@@ -203,6 +239,12 @@ async function handleRevalidar(request, env) {
   });
 }
 
+/**
+ * Revoca una licencia activa en Supabase. Requiere header X-Admin-Secret.
+ * @param {Request} request
+ * @param {*} env
+ * @returns {Promise<Response>}
+ */
 async function handleRevocar(request, env) {
   // Requiere header de autenticación para proteger el endpoint
   const adminSecret = request.headers.get('X-Admin-Secret');
@@ -235,6 +277,11 @@ async function handleRevocar(request, env) {
 // ─── GET /version ──────────────────────────────────────
 // Fallback chain: KV → GitHub API → env var
 
+/**
+ * Retorna la última versión disponible. Cadena de fallback: KV → GitHub API → env var.
+ * @param {*} env
+ * @returns {Promise<Response>}
+ */
 async function handleGetVersion(env) {
   const kvLatest = env.CONFIG ? await env.CONFIG.get('latest_version') : null;
   if (kvLatest) {
@@ -285,6 +332,13 @@ async function handleGetVersion(env) {
 
 // ─── POST /admin/version ───────────────────────────────
 
+/**
+ * Actualiza la versión y notas en KV. Autenticado con X-Admin-Secret.
+ * Usado por el admin panel (FastAPI) para publicar nuevas versiones.
+ * @param {Request} request
+ * @param {*} env
+ * @returns {Promise<Response>}
+ */
 async function handleAdminVersion(request, env) {
   const adminSecret = request.headers.get('X-Admin-Secret');
   if (!adminSecret || adminSecret !== env.ADMIN_SECRET) {
@@ -324,6 +378,12 @@ async function handleAdminVersion(request, env) {
 
 // ─── GET /definitions ──────────────────────────────────
 
+/**
+ * Retorna las definiciones remotas (exclusion lists, keywords de ads, engines, segmentos).
+ * El backend las fetchea al startup y las cachea con atomic.Value.
+ * @param {*} env
+ * @returns {Promise<Response>}
+ */
 async function handleGetDefinitions(env) {
   return jsonResponse({
     known_non_game_prefixes: [
@@ -558,6 +618,12 @@ async function handleGetDefinitions(env) {
 
 // ─── Supabase REST helpers ─────────────────────────────
 
+/**
+ * Construye los headers HTTP para requests a Supabase REST API.
+ * Usa SUPABASE_SERVICE_KEY como apiKey y Bearer token.
+ * @param {*} env
+ * @returns {object}
+ */
 function supabaseHeaders(env) {
   return {
     'Content-Type': 'application/json',
@@ -567,6 +633,12 @@ function supabaseHeaders(env) {
   };
 }
 
+/**
+ * Consulta una licencia en Supabase por código.
+ * @param {*} env
+ * @param {string} codigo
+ * @returns {Promise<object|null>} La licencia o null si no existe.
+ */
 async function queryLicencia(env, codigo) {
   const url = `${env.SUPABASE_URL}/rest/v1/licencias?codigo=eq.${encodeURIComponent(codigo)}&limit=1`;
   const res = await fetch(url, {
@@ -577,6 +649,13 @@ async function queryLicencia(env, codigo) {
   return data && data.length > 0 ? data[0] : null;
 }
 
+/**
+ * Actualiza los campos de una licencia en Supabase (PATCH).
+ * @param {*} env
+ * @param {string} codigo
+ * @param {object} fields - Campos a actualizar.
+ * @returns {Promise<boolean>} true si la operación fue exitosa.
+ */
 async function updateLicencia(env, codigo, fields) {
   const url = `${env.SUPABASE_URL}/rest/v1/licencias?codigo=eq.${encodeURIComponent(codigo)}`;
   const res = await fetch(url, {
@@ -589,6 +668,14 @@ async function updateLicencia(env, codigo, fields) {
 
 // ─── HMAC ──────────────────────────────────────────────
 
+/**
+ * Construye el objeto .lic firmado con HMAC SHA-256.
+ * @param {string} codigo - Código de licencia.
+ * @param {string} hw_id - Hardware fingerprint.
+ * @param {string} issued - Fecha ISO de activación.
+ * @param {string} secret - LICENSE_SECRET del Worker.
+ * @returns {Promise<{codigo: string, hw_id: string, issued: string, hmac: string}>}
+ */
 async function buildLicFile(codigo, hw_id, issued, secret) {
   const payload = codigo + hw_id + issued;
   const hmac = await computeHmac(payload, secret);
@@ -600,6 +687,12 @@ async function buildLicFile(codigo, hw_id, issued, secret) {
   };
 }
 
+/**
+ * Calcula HMAC SHA-256 de un payload usando Web Crypto API.
+ * @param {string} payload - String a firmar.
+ * @param {string} secret - Clave HMAC.
+ * @returns {Promise<string>} Hex digest del HMAC.
+ */
 async function computeHmac(payload, secret) {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -613,6 +706,11 @@ async function computeHmac(payload, secret) {
   return bytesToHex(new Uint8Array(signature));
 }
 
+/**
+ * Convierte un Uint8Array a string hexadecimal.
+ * @param {Uint8Array} bytes
+ * @returns {string}
+ */
 function bytesToHex(bytes) {
   return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, '0'))
@@ -621,6 +719,12 @@ function bytesToHex(bytes) {
 
 // ─── Response helper ───────────────────────────────────
 
+/**
+ * Retorna una Response JSON con los headers CORS estándar.
+ * @param {*} data - Datos a serializar como JSON.
+ * @param {number} [status=200] - Código HTTP.
+ * @returns {Response}
+ */
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,

@@ -11,6 +11,8 @@ import (
 	"sync"
 )
 
+// AdbBinaryPath resuelve la ruta al binario ADB según el SO actual (windows/linux/darwin).
+// Retorna error si el SO no está soportado.
 func AdbBinaryPath() (string, error) {
 	var rel string
 	switch runtime.GOOS {
@@ -26,6 +28,8 @@ func AdbBinaryPath() (string, error) {
 	return rel, nil
 }
 
+// EnsureExecutable otorga permisos de ejecución al binario ADB en Linux/macOS.
+// En Windows no hace nada (los .exe no necesitan chmod).
 func EnsureExecutable(path string) error {
 	if runtime.GOOS != "windows" {
 		return os.Chmod(path, 0755)
@@ -33,6 +37,9 @@ func EnsureExecutable(path string) error {
 	return nil
 }
 
+// runADB ejecuta un comando ADB con el binario y argumentos dados.
+// Retorna stdout como string, o error combinando stderr si el comando falla.
+// No usa shell — ejecuta el binario directamente via exec.Command.
 func runADB(adbPath string, args ...string) (string, error) {
 	cmd := exec.Command(adbPath, args...)
 	var out bytes.Buffer
@@ -46,6 +53,10 @@ func runADB(adbPath string, args ...string) (string, error) {
 	return out.String(), nil
 }
 
+// IsSystemProcess determina si un proceso es del sistema según UID o prefijo de package.
+// Devuelve true si UID es system/root/shell, o si el package empieza con com.android./android.
+// Excepción: chrome y browser tienen allowlist explícita (no se consideran sistema).
+// Usada por handlers como guard antes de operaciones destructivas (defense in depth).
 func IsSystemProcess(uid string, packageName string) bool {
 	systemUIDs := map[string]bool{
 		"system": true,
@@ -71,6 +82,8 @@ func IsSystemProcess(uid string, packageName string) bool {
 	return false
 }
 
+// GetDevices ejecuta "adb devices" y parsea la salida en una lista de DeviceEntry.
+// Cada entrada contiene serial y estado (device, unauthorized, offline).
 func GetDevices(adbPath string) ([]DeviceEntry, error) {
 	out, err := runADB(adbPath, "devices")
 	if err != nil {
@@ -79,6 +92,8 @@ func GetDevices(adbPath string) ([]DeviceEntry, error) {
 	return parseDevices(out), nil
 }
 
+// parseDevices convierte la salida de "adb devices" en []DeviceEntry.
+// Salta la línea de encabezado "List of devices attached".
 func parseDevices(output string) []DeviceEntry {
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 	var devices []DeviceEntry
@@ -94,6 +109,8 @@ func parseDevices(output string) []DeviceEntry {
 	return devices
 }
 
+// GetDeviceInfo recolecta información del dispositivo (marca, modelo, Android, SDK)
+// ejecutando 4 comandos getprop en secuencia. Retorna DeviceInfo con Authorized=true.
 func GetDeviceInfo(adbPath string, serial string) (DeviceInfo, error) {
 	var info DeviceInfo
 	info.Serial = serial
@@ -126,6 +143,8 @@ func GetDeviceInfo(adbPath string, serial string) (DeviceInfo, error) {
 	return info, nil
 }
 
+// GetProcesses ejecuta "adb shell ps -A" y parsea todos los procesos del dispositivo.
+// Cada proceso incluye el flag SystemProcess determinado via IsSystemProcess().
 func GetProcesses(adbPath string, serial string) ([]Process, error) {
 	out, err := runADB(adbPath, "-s", serial, "shell", "ps", "-A")
 	if err != nil {
@@ -134,6 +153,9 @@ func GetProcesses(adbPath string, serial string) ([]Process, error) {
 	return parseProcesses(out), nil
 }
 
+// VerifyProcessStopped ejecuta ps -A post-force-stop y verifica que el proceso ya no esté listado.
+// Retorna true si el proceso no aparece (efectivamente detenido), false si sigue vivo.
+// Es llamada por ForceStop handler para confirmar la acción.
 func VerifyProcessStopped(adbPath string, serial string, processName string) (bool, error) {
 	out, err := runADB(adbPath, "-s", serial, "shell", "ps", "-A")
 	if err != nil {
@@ -148,6 +170,9 @@ func VerifyProcessStopped(adbPath string, serial string, processName string) (bo
 	return true, nil
 }
 
+// parseProcesses convierte la salida de "ps -A" (formato Android) en []Process.
+// Campos por índice: 0=USER, 1=PID, 7=STATUS, 8=NAME.
+// Salta líneas con menos de 9 campos y la línea de encabezado.
 func parseProcesses(output string) []Process {
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 	var procs []Process
@@ -438,6 +463,9 @@ var knownNonGamePrefixes = []string{
 	"com.google.android.apps.walletnfcrel",
 }
 
+// isKnownNonGame verifica si un package está en la lista de exclusión de ~400 prefijos
+// conocidos no-juego (redes sociales, browsers, Google, bancos, etc.).
+// Se llama antes que cualquier otra detección de juego para evitar falsos positivos.
 func isKnownNonGame(pkg string) bool {
 	p := strings.ToLower(pkg)
 	for _, prefix := range GetKnownNonGamePrefixes() {
@@ -448,6 +476,11 @@ func isKnownNonGame(pkg string) bool {
 	return false
 }
 
+// IsGameApp determina si una app es un juego usando 3 estrategias en orden:
+// 1. Exclusion list (isKnownNonGame) — si coincide, no es juego
+// 2. Package name segments (.game, .games, etc.) o sufijo game/games
+// 3. Engine SDKs conocidos (unity, unreal, cocos, ad SDKs)
+// No requiere permisos VIBRATE+INTERNET (ese cheque se eliminó).
 func IsGameApp(pkg string, permissions []string) bool {
 	p := strings.ToLower(pkg)
 
@@ -474,11 +507,16 @@ func IsGameApp(pkg string, permissions []string) bool {
 	return false
 }
 
+// ForceStop ejecuta "am force-stop" para detener un proceso por package name.
+// No verifica IsSystemProcess — eso es responsabilidad del handler que la llama.
 func ForceStop(adbPath string, serial string, pkg string) error {
 	_, err := runADB(adbPath, "-s", serial, "shell", "am", "force-stop", pkg)
 	return err
 }
 
+// GetApps lista todas las apps de usuario (-3) con permisos, estado de notificaciones y detección de juegos.
+// Usa 10 goroutines concurrentes con semáforo para resolver permisos en paralelo (reduce N a N/10 comandos ADB).
+// Cada app incluye: Package, Label, SystemApp, IsGame, Permissions, NotificationsDisabled.
 func GetApps(adbPath string, serial string) ([]App, error) {
 	out, err := runADB(adbPath, "-s", serial, "shell", "pm", "list", "packages", "-3")
 	if err != nil {
@@ -528,6 +566,8 @@ func GetApps(adbPath string, serial string) ([]App, error) {
 	return apps, nil
 }
 
+// parsePackages convierte la salida de "pm list packages" en []string de package names.
+// Formato de entrada: "package:com.example.app\npackage:com.otro.app\n..."
 func parsePackages(output string) []string {
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 	var pkgs []string
@@ -540,6 +580,8 @@ func parsePackages(output string) []string {
 	return pkgs
 }
 
+// GetAppPermissions ejecuta "dumpsys package <pkg>" y extrae los permisos concedidos.
+// Retorna solo los permisos de las secciones "install permissions" y "runtime permissions".
 func GetAppPermissions(adbPath string, serial string, pkg string) ([]string, error) {
 	out, err := runADB(adbPath, "-s", serial, "shell", "dumpsys", "package", pkg)
 	if err != nil {
@@ -548,6 +590,9 @@ func GetAppPermissions(adbPath string, serial string, pkg string) ([]string, err
 	return parsePermissions(out), nil
 }
 
+// parsePermissions extrae permisos de la salida de dumpsys package.
+// Busca líneas que empiecen con "android.permission." o "com.android." dentro de
+// las secciones "install permissions:" y "runtime permissions:".
 func parsePermissions(output string) []string {
 	var perms []string
 	lines := strings.Split(output, "\n")
@@ -574,6 +619,9 @@ func parsePermissions(output string) []string {
 	return perms
 }
 
+// GetNotificationStatus consulta si las notificaciones están bloqueadas para un package.
+// Ejecuta "appops get POST_NOTIFICATION" y busca "deny" o "ignore" en la salida.
+// Retorna true si están bloqueadas, false si están permitidas.
 func GetNotificationStatus(adbPath string, serial string, pkg string) (bool, error) {
 	out, err := runADB(adbPath, "-s", serial, "shell", "appops", "get", pkg, "POST_NOTIFICATION")
 	if err != nil {
@@ -587,11 +635,19 @@ func GetNotificationStatus(adbPath string, serial string, pkg string) (bool, err
 	return false, nil
 }
 
+// SetNotification establece el modo appops POST_NOTIFICATION para un package.
+// mode: "allow" o "deny". Función base usada por DisableNotifications/EnableNotifications.
 func SetNotification(adbPath string, serial string, pkg string, mode string) error {
 	_, err := runADB(adbPath, "-s", serial, "shell", "appops", "set", pkg, "POST_NOTIFICATION", mode)
 	return err
 }
 
+// DisableNotifications bloquea notificaciones de un package con triple capa:
+// 1. appops set POST_NOTIFICATION deny
+// 2. pm revoke POST_NOTIFICATIONS
+// 3. pm set-permission-flags user-set (Android 13+)
+// 4. pm clear-permission-flags user-fixed (Android 13+)
+// Los errores de pm en Android < 13 se ignoran silenciosamente.
 func DisableNotifications(adbPath string, serial string, pkg string) error {
 	runADB(adbPath, "-s", serial, "shell", "appops", "set", pkg, "POST_NOTIFICATION", "deny")
 	runADB(adbPath, "-s", serial, "shell", "pm", "revoke", pkg, "android.permission.POST_NOTIFICATIONS")
@@ -600,6 +656,11 @@ func DisableNotifications(adbPath string, serial string, pkg string) error {
 	return nil
 }
 
+// EnableNotifications restaura notificaciones revirtiendo DisableNotifications:
+// 1. appops set POST_NOTIFICATION allow
+// 2. pm grant POST_NOTIFICATIONS
+// 3. pm set-permission-flags user-set
+// 4. pm clear-permission-flags user-fixed
 func EnableNotifications(adbPath string, serial string, pkg string) error {
 	runADB(adbPath, "-s", serial, "shell", "appops", "set", pkg, "POST_NOTIFICATION", "allow")
 	runADB(adbPath, "-s", serial, "shell", "pm", "grant", pkg, "android.permission.POST_NOTIFICATIONS")
@@ -620,6 +681,9 @@ func GetActiveNotifications(adbPath string, serial string) (map[string][]string,
 	return parseActiveNotifications(out), nil
 }
 
+// parseActiveNotifications parsea la salida de "dumpsys notification --noredact"
+// y retorna un mapa de package → canales de notificación activos.
+// Busca NotificationRecord( y extrae pkg= y NotificationChannel{ mId=.
 func parseActiveNotifications(output string) map[string][]string {
 	result := make(map[string][]string)
 	lines := strings.Split(output, "\n")
@@ -697,6 +761,9 @@ func GetAdAlarms(adbPath string, serial string) (map[string][]string, error) {
 	return parseAdAlarms(out), nil
 }
 
+// parseAdAlarms parsea la salida de "dumpsys alarm" y retorna package → tags sospechosos.
+// Detecta alarmas con tags que contienen keywords de ads o alarmas repetitivas
+// de apps no-juego (posibles SDKs publicitarios).
 func parseAdAlarms(output string) map[string][]string {
 	result := make(map[string][]string)
 	lines := strings.Split(output, "\n")
@@ -761,6 +828,9 @@ func parseAdAlarms(output string) map[string][]string {
 	return result
 }
 
+// shouldFlagAlarm determina si una alarma debe marcarse como sospechosa.
+// Criterios: tag contiene keyword de ads, O es repetitiva y no es non-game conocida.
+// Las apps del sistema siempre se excluyen.
 func shouldFlagAlarm(pkg string, tag string, hasRepeat bool) bool {
 	if IsSystemProcess("", pkg) {
 		return false
@@ -786,6 +856,8 @@ func GetActiveOverlays(adbPath string, serial string) ([]string, error) {
 	return parseActiveOverlays(out), nil
 }
 
+// parseActiveOverlays parsea "dumpsys window windows" buscando ventanas
+// TYPE_APPLICATION_OVERLAY (type=2038) activas. Excluye apps del sistema.
 func parseActiveOverlays(output string) []string {
 	var pkgs []string
 	seen := make(map[string]bool)
@@ -987,6 +1059,8 @@ func UnblockNotifChannel(adbPath string, serial string, pkg string, channelId st
 	return nil
 }
 
+// parseSDK convierte una versión de SDK string a int (ej: "33" → 33).
+// Ignora caracteres no-numéricos después del primer dígito.
 func parseSDK(sdkVersion string) int {
 	sdkVersion = strings.TrimSpace(sdkVersion)
 	sdk := 0

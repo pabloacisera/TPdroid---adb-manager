@@ -58,6 +58,54 @@ DRM de 4 fases para el binario compilado TPDroid, usando Cloudflare Workers y Su
 3. **Firma HMAC**: el `.lic` está firmado, no se puede falsificar sin el secreto del Worker
 4. **Binding a hardware**: el `.lic` está vinculado al `hw_id`, no funciona en otro equipo
 
+## Diagrama de flujo — Activación
+
+El siguiente diagrama muestra la secuencia completa desde que el usuario ejecuta el instalador hasta que el backend valida la licencia:
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant I as Instalador (NSIS / install.sh)
+    participant AC as Activator (activator/main.go)
+    participant W as Worker (cloudflare/worker.js)
+    participant S as Supabase (licencias)
+    participant B as Backend Go (backend/licensing/)
+
+    Note over U,I: 1. Instalación
+    U->>I: Ejecuta instalador
+    I->>AC: Ejecuta activator
+    AC->>AC: Inicia servidor HTTP embebido<br/>en puerto aleatorio
+    AC->>U: Abre navegador con<br/>formulario de activación
+    U->>AC: Ingresa código + email (opcional)
+
+    Note over AC,W: 2. Activación
+    AC->>AC: Obtiene HW fingerprint<br/>(wmic / machine-id / MAC)
+    AC->>W: POST /activar { codigo, hw_id, email }
+    W->>S: SELECT * FROM licencias WHERE codigo=?
+    S-->>W: Licencia encontrada, no usada
+    W->>S: PATCH: usado=true, hw_id, fecha_activacion
+    W->>W: Genera .lic firmado con HMAC
+    W-->>AC: { success, lic: { codigo, hw_id, issued, hmac }}
+    AC->>AC: Guarda .lic en disco<br/>(%APPDATA% o ~/.config)
+    AC-->>I: exit code 0
+    I-->>U: Instalación completa
+
+    Note over B,W: 3. Revalidación (cada vez que arranca)
+    U->>B: Inicia tpdroid
+    B->>B: Lee archivo .lic del disco
+    B->>W: POST /revalidar { lic, current_hw_id }
+    W->>W: Valida HMAC del .lic
+    W->>S: Verifica licencia activa (no revocada)
+    S-->>W: OK
+    W-->>B: { success, hw_id, issued }
+    B->>B: Aplica middleware de rutas
+    Note over B: App funcionando normalmente
+
+    alt Licencia inválida o revocada
+        B->>U: HTTP 403 en /api/*<br/>o license-error.html
+    end
+```
+
 ## Estructura de Carpetas
 
 ```

@@ -34,6 +34,38 @@ Los errores de `pm` en Android < 13 se ignoran silenciosamente.
 - Al desactivar, el toast incluye "— deep lock applied" / "— bloqueo profundo aplicado"
 - El badge usa clase `.badge-game` con color `#7c3aed`
 
+## Diagrama de flujo — Triple-Lock
+
+El siguiente diagrama de secuencia muestra la interacción entre los componentes cuando el usuario deshabilita notificaciones de un juego detectado:
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant F as Frontend (app.js)
+    participant B as Backend Go (handlers/apps.go)
+    participant A as ADB Client (adb/client.go)
+    participant D as Dispositivo Android
+
+    U->>F: Clic en "Desactivar notificaciones"
+    F->>B: POST /api/apps/disable-notification<br/>{ package, is_game: true }
+    B->>B: Validar IsSystemProcess (HTTP 403 si es sistema)
+    B->>A: DisableNotifications(serial, pkg, isGame=true)
+
+    Note over A,D: Triple-Lock (4 comandos ADB)
+    A->>D: appops set POST_NOTIFICATION deny
+    A->>D: pm revoke POST_NOTIFICATIONS
+    A->>D: pm set-permission-flags user-set
+    A->>D: pm clear-permission-flags user-fixed
+
+    Note over A,D: pm errors se silencian en Android < 13
+    D-->>A: OK (o error ignorado)
+
+    A-->>B: nil (success)
+    B->>B: GetNotificationStatus para verificar
+    B-->>F: { success, verified, message }
+    F->>U: Toast: "Notificaciones desactivadas<br/>— bloqueo profundo aplicado"
+```
+
 ## Archivos involucrados
 
 | Archivo | Cambio |

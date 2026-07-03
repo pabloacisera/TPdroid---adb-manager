@@ -23,6 +23,7 @@ docker run -d \
     --name tpdroid-admin \
     --cap-add=NET_ADMIN \
     --device=/dev/net/tun \
+    -p 8000:8000 \
     --env-file "$DIR/.env" \
     -v tailscale-state:/var/lib/tailscale \
     -v "$DIR/main.py:/app/main.py" \

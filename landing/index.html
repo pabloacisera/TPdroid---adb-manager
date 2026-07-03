@@ -230,19 +230,19 @@ strong { color: #F9FAFB; }
       <div class="download-card">
         <h3 data-i18n="downloads.linux.title">Linux</h3>
         <p data-i18n="downloads.linux.desc">Binario listo para ejecutar. Incluye instalador automático (solo requiere Linux x64).</p>
-        <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.2.1/tpdroid-linux.v0.2.1.tar.gz" class="btn btn-outline" data-i18n="downloads.linux.cta">Descargar .tar.gz</a>
+        <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.2.1/tpdroid-linux.0.2.1.tar.gz" class="btn btn-outline" data-i18n="downloads.linux.cta">Descargar .tar.gz</a>
       </div>
       <div class="download-card">
         <h3 data-i18n="downloads.windows.title">Windows</h3>
         <p data-i18n="downloads.windows.desc">Instalador NSIS. Incluye ADB embebido y activator de licencia.</p>
-        <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.2.1/TPDroid-Setup.v0.2.1.exe" class="btn btn-outline" data-i18n="downloads.windows.cta">Descargar .exe</a>
+        <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.2.1/TPDroid-Setup.0.2.1.exe" class="btn btn-outline" data-i18n="downloads.windows.cta">Descargar .exe</a>
       </div>
       <div class="download-card">
         <h3 data-i18n="downloads.macos.title">macOS</h3>
         <p data-i18n="downloads.macos.desc">Binario universal para Apple Silicon (M1/M2/M3) e Intel (x64). Incluye script de instalación.</p>
         <div style="display:flex; gap:0.75rem; margin-top:auto;">
-          <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.2.1/tpdroid-macos-arm64.v0.2.1.tar.gz" class="btn btn-outline" style="flex:1" data-i18n="downloads.macos.arm64">Apple Silicon</a>
-          <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.2.1/tpdroid-macos-amd64.v0.2.1.tar.gz" class="btn btn-outline" style="flex:1" data-i18n="downloads.macos.amd64">Intel (x64)</a>
+          <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.2.1/tpdroid-macos-arm64.0.2.1.tar.gz" class="btn btn-outline" style="flex:1" data-i18n="downloads.macos.arm64">Apple Silicon</a>
+          <a href="https://github.com/pabloacisera/TPdroid---adb-manager/releases/download/v0.2.1/tpdroid-macos-amd64.0.2.1.tar.gz" class="btn btn-outline" style="flex:1" data-i18n="downloads.macos.amd64">Intel (x64)</a>
         </div>
       </div>
     </div>
@@ -573,9 +573,14 @@ document.querySelectorAll('.download-card .btn').forEach(btn => {
     const ver = data.latest || '';
     if (!ver) return;
     document.querySelectorAll('.download-card a[href*="/releases/download/"]').forEach(el => {
-      const href = el.getAttribute('href');
+      let href = el.getAttribute('href');
       if (!href) return;
-      el.setAttribute('href', href.replace(/v\d+\.\d+\.\d+/g, 'v' + ver));
+      let newHref = href.replace(/(\/releases\/download\/)v\d+\.\d+\.\d+(\/)/g, '$1v' + ver + '$2');
+      const parts = newHref.split('/');
+      const filename = parts[parts.length - 1];
+      parts[parts.length - 1] = filename.replace(/\d+\.\d+\.\d+/, ver);
+      newHref = parts.join('/');
+      el.setAttribute('href', newHref);
     });
   } catch (e) {
     console.warn('Version fetch failed, using default download links');
@@ -590,9 +595,14 @@ setInterval(async () => {
     const ver = data.latest || '';
     if (!ver) return;
     document.querySelectorAll('.download-card a[href*="/releases/download/"]').forEach(el => {
-      const href = el.getAttribute('href');
+      let href = el.getAttribute('href');
       if (!href) return;
-      el.setAttribute('href', href.replace(/v\d+\.\d+\.\d+/g, 'v' + ver));
+      let newHref = href.replace(/(\/releases\/download\/)v\d+\.\d+\.\d+(\/)/g, '$1v' + ver + '$2');
+      const parts = newHref.split('/');
+      const filename = parts[parts.length - 1];
+      parts[parts.length - 1] = filename.replace(/\d+\.\d+\.\d+/, ver);
+      newHref = parts.join('/');
+      el.setAttribute('href', newHref);
     });
   } catch (_) { /* silent */ }
 }, 60_000);

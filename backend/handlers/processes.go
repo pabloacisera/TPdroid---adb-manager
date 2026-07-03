@@ -7,6 +7,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// GetProcesses retorna todos los procesos del dispositivo Android (ps -A).
+// Si no hay serial resuelto, retorna array vacío.
+// Cada proceso incluye PID, nombre, UID, estado y flag system_process.
 func (h *Handler) GetProcesses(c *gin.Context) {
 	serial := h.ResolveSerial()
 	if serial == "" {
@@ -21,6 +24,9 @@ func (h *Handler) GetProcesses(c *gin.Context) {
 	c.JSON(http.StatusOK, procs)
 }
 
+// ForceStop detiene un proceso de usuario via am force-stop.
+// Guard: si IsSystemProcess() devuelve true, retorna HTTP 403 sin ejecutar ADB.
+// Post-stop: verifica via VerifyProcessStopped() que el proceso ya no esté en ps -A.
 func (h *Handler) ForceStop(c *gin.Context) {
 	var body struct {
 		Package string `json:"package"`
