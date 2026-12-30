@@ -3,8 +3,9 @@ main = "worker.js"
 compatibility_date = "2026-06-28"
 workers_dev = true
 
-[vars]
-SUPABASE_URL = "https://udkevgfquhlyraanfwfl.supabase.co"
+# SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, LICENSE_SECRET y ADMIN_SECRET se
+# configuran como secrets del Worker (`wrangler secret put ...`), nunca en [vars].
+# Ver cloudflare/README-deploy.md.
 
 [[kv_namespaces]]
 binding = "CONFIG"

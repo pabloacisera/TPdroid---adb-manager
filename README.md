@@ -271,3 +271,16 @@ Los botones de acción aparecen deshabilitados en la UI y el backend retorna HTT
 ├── dev.sh
 └── README.md
 ```
+
+## Producción (artisancloud.online)
+
+- **Landing y docs:** `https://tpdroid.artisancloud.online/` y `/docs/`
+  (Worker `tpdroid-landing`, configurado en [`landing/wrangler.toml`](landing/wrangler.toml)).
+- **Licencias:** Worker `tpdroid-licencias` en
+  `https://tpdroid-licencias.testdeveloperrandom.workers.dev` con KV `CONFIG`;
+  `SUPABASE_URL` y demás credenciales se configuran como **secrets**, no en `wrangler.toml`.
+  El binario v0.2.3 ya apunta a esa URL, no hace falta recompilar.
+- **Soporte:** `support-tpdroid@artisancloud.online` se recibe vía **Cloudflare Email
+  Routing** y se reenvía al Gmail del administrador (registros MX `route*.mx.cloudflare.net`,
+  DKIM `cf2024-1._domainkey` y SPF `include:_spf.mx.cloudflare.net`).
+
